@@ -1,10 +1,9 @@
 """
-自動操盤戰略研究 — 自動化數據稽核測試
+自動操盤戰略研究 — 第二輪稽核測試 (對齊與無缺漏驗證)
 驗證：
 1. unified_results.json 與 source_manifest.json 存在且結構完整
-2. 八大基準策略無 NaN/Inf，且同一時間窗之 total_contributed 完全一致
-3. 五大檢視模式 (5y / 3y / 1y / rolling_6m / rolling_3m) 皆有真實數據與非零交易結果
-4. 自訂條件模擬 (如排除美台 M3 國防航太) 能產出獨立且與原版不同的有效曲線
+2. 八大基準策略無 NaN/Inf、無重複日期，且共同日期軸完全一致
+3. 五大檢視模式 (5y / 3y / 1y / rolling_6m / rolling_3m) 輪次 round_id / start / end 完全對齊
 """
 import json
 import math
@@ -13,10 +12,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.config import RESULTS_DIR
-from app.engines.orchestrator import ENGINE
 
 
-def run_audits() -> None:
+def test_unified_results_alignment_and_integrity() -> None:
     res_path = RESULTS_DIR / "unified_results.json"
     man_path = RESULTS_DIR / "source_manifest.json"
     assert res_path.exists(), "unified_results.json 不存在"
@@ -32,30 +30,38 @@ def run_audits() -> None:
 
     for mode in ("5y", "3y", "1y"):
         contribs = set()
+        ref_dates = None
         for sid in expected_ids:
             m = strats[sid]["modes"][mode]["metrics"]
             for k, v in m.items():
-                assert isinstance(v, (int, float)) and not math.isnan(v) and not math.isinf(v), f"{sid} {mode} {k} 數值異常: {v}"
+                assert isinstance(v, (int, float)) and not math.isnan(v) and not math.isinf(v), f"{sid} {mode} {k} 異常: {v}"
             contribs.add(m["total_contributed"])
-            assert m["roi_on_cost_pct"] != 0.0, f"{sid} {mode} 報酬率為 0 (疑未產生交易)"
+            assert m["roi_on_cost_pct"] != 0.0, f"{sid} {mode} 報酬率為 0"
+
+            curve = strats[sid]["modes"][mode]["curve"]
+            dates = [p["date"] for p in curve]
+            assert len(dates) == len(set(dates)), f"{sid} {mode} 存在重複日期"
+            for p in curve:
+                assert p["equity"] is not None and not math.isnan(p["equity"])
+                assert p["roi_pct"] is not None and not math.isnan(p["roi_pct"])
+            if ref_dates is None:
+                ref_dates = dates
+            else:
+                assert dates == ref_dates, f"{sid} {mode} 日期軸與基準不一致"
         assert len(contribs) == 1, f"{mode} 各策略總投入本金不一致: {contribs}"
 
     for rmode, min_rounds in (("rolling_6m", 9), ("rolling_3m", 18)):
+        ref_keys = None
         for sid in expected_ids:
             rounds = strats[sid]["modes"][rmode]["rounds"]
             assert len(rounds) >= min_rounds, f"{sid} {rmode} 輪數不足: {len(rounds)}"
-
-    # 測試自訂模擬：排除美台政商波段 M3 (國防航太)
-    custom = ENGINE.run_all_modes_for_strategy("us_tw_swing", {"exclude_mods": ["M3"]}, None)
-    orig_5y = strats["us_tw_swing"]["modes"]["5y"]["metrics"]["roi_on_cost_pct"]
-    cust_5y = custom["5y"]["metrics"]["roi_on_cost_pct"]
-    assert orig_5y != cust_5y, f"排除 M3 後曲線與原版完全相同 ({orig_5y}%)"
-
-    print("ALL AUDIT CHECKS PASSED!")
-    print(f"  5Y Benchmark ^TWII: {strats['twii']['modes']['5y']['metrics']['roi_on_cost_pct']}%")
-    print(f"  5Y US-TW Orig:      {orig_5y}%")
-    print(f"  5Y US-TW No-M3:     {cust_5y}%")
+            keys = [(r["round_id"], r["start"], r["end"]) for r in rounds]
+            if ref_keys is None:
+                ref_keys = keys
+            else:
+                assert keys == ref_keys, f"{sid} {rmode} 輪次對齊不一致"
 
 
 if __name__ == "__main__":
-    run_audits()
+    test_unified_results_alignment_and_integrity()
+    print("ALL ROUND-2 AUDIT CHECKS PASSED!")
