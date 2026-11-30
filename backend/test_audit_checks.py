@@ -50,7 +50,7 @@ def test_unified_results_alignment_and_integrity() -> None:
                 assert dates == ref_dates, f"{sid} {mode} 日期軸與基準不一致"
         assert len(contribs) == 1, f"{mode} 各策略總投入本金不一致: {contribs}"
 
-    for rmode, min_rounds in (("rolling_6m", 9), ("rolling_3m", 18)):
+    for rmode, min_rounds in (("rolling_6m", 9), ("rolling_3m", 18), ("rolling_1m", 55)):
         ref_keys = None
         for sid in expected_ids:
             rounds = strats[sid]["modes"][rmode]["rounds"]
@@ -60,6 +60,15 @@ def test_unified_results_alignment_and_integrity() -> None:
                 ref_keys = keys
             else:
                 assert keys == ref_keys, f"{sid} {rmode} 輪次對齊不一致"
+
+    # 驗證區段趨勢與冠亞軍統計
+    tr = data.get("trend_ranking", {})
+    for rmode in ("rolling_1m", "rolling_3m", "rolling_6m"):
+        assert rmode in tr, f"缺少 trend_ranking: {rmode}"
+        s_tr = tr[rmode]["summary_by_trend"]
+        total_cnt = s_tr["ALL"]["rounds_count"]
+        sum_cnt = s_tr["BULL"]["rounds_count"] + s_tr["SIDEWAYS"]["rounds_count"] + s_tr["BEAR"]["rounds_count"]
+        assert sum_cnt == total_cnt and total_cnt > 0, f"{rmode} 趨勢分類輪數加總不符: {sum_cnt} vs {total_cnt}"
 
     # 驗證高勝率篩選對照版 (移除賠率 > 50% 標的)
     hw_vars = data.get("high_win_variants", {})

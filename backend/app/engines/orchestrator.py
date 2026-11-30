@@ -55,6 +55,7 @@ class UnifiedResearchEngine:
         self.dates_1y: List[str] = []
         self.rolling_6m_windows: List[Dict[str, Any]] = []
         self.rolling_3m_windows: List[Dict[str, Any]] = []
+        self.rolling_1m_windows: List[Dict[str, Any]] = []
         self.price_lookup: Dict[Tuple[str, str], Dict[str, Any]] = {}
         self.div_map: Dict[Tuple[str, str], float] = {}
         self.split_map: Dict[Tuple[str, str], float] = {}
@@ -149,6 +150,7 @@ class UnifiedResearchEngine:
         self.dates_1y = [d for d in all_dates if d >= start_1y]
         self.rolling_6m_windows = build_rolling_windows(all_dates, 6)
         self.rolling_3m_windows = build_rolling_windows(all_dates, 3)
+        self.rolling_1m_windows = build_rolling_windows(all_dates, 1)
 
         # 建立 S6, S1, S2 訊號並轉成 sel_by_date
         all_sigs = build_selection_signals(bt_prices, instruments, fin_df, inst_df, s_params, daily_val=val_df)
@@ -289,6 +291,16 @@ class UnifiedResearchEngine:
             )
         raise ValueError(f"Unknown strategy_id: {strategy_id}")
 
+    def _classify_window_trend(self, dates: List[str], threshold_pct: float) -> Tuple[float, str]:
+        p0 = self.price_lookup.get((dates[0], "^TWII"), {}).get("raw_close", 0.0)
+        p1 = self.price_lookup.get((dates[-1], "^TWII"), {}).get("raw_close", 0.0)
+        ret_pct = ((p1 - p0) / p0 * 100.0) if p0 > 0 else 0.0
+        if ret_pct > threshold_pct:
+            return round(ret_pct, 2), "BULL"
+        if ret_pct < -threshold_pct:
+            return round(ret_pct, 2), "BEAR"
+        return round(ret_pct, 2), "SIDEWAYS"
+
     def run_all_modes_for_strategy(
         self,
         strategy_id: str,
@@ -300,37 +312,32 @@ class UnifiedResearchEngine:
         res_3y = self.run_single_strategy(strategy_id, self.dates_3y, filter_cfg)
         res_1y = self.run_single_strategy(strategy_id, self.dates_1y, filter_cfg)
 
-        r6_rounds = []
-        for idx, w in enumerate(self.rolling_6m_windows):
-            r = self.run_single_strategy(strategy_id, w["dates"], filter_cfg)
-            m = r["metrics"]
-            bm_roi = twii_refs["rolling_6m"][idx]["roi_on_cost_pct"] if twii_refs else m["roi_on_cost_pct"]
-            r6_rounds.append({
-                "round_id": w["round_id"],
-                "label": w["label"],
-                "start": w["start"],
-                "end": w["end"],
-                **m,
-                "beat_twii": m["roi_on_cost_pct"] > bm_roi,
-            })
+        def _run_rolling(windows: List[Dict[str, Any]], mode_key: str, threshold_pct: float) -> List[Dict[str, Any]]:
+            rounds_out = []
+            for idx, w in enumerate(windows):
+                r = self.run_single_strategy(strategy_id, w["dates"], filter_cfg)
+                m = r["metrics"]
+                twii_ret, trend = self._classify_window_trend(w["dates"], threshold_pct)
+                bm_roi = twii_refs[mode_key][idx]["roi_on_cost_pct"] if twii_refs else m["roi_on_cost_pct"]
+                rounds_out.append({
+                    "round_id": w["round_id"],
+                    "label": w["label"],
+                    "start": w["start"],
+                    "end": w["end"],
+                    "twii_ret_pct": twii_ret,
+                    "trend": trend,
+                    **m,
+                    "beat_twii": m["roi_on_cost_pct"] > bm_roi,
+                })
+            return rounds_out
 
-        r3_rounds = []
-        for idx, w in enumerate(self.rolling_3m_windows):
-            r = self.run_single_strategy(strategy_id, w["dates"], filter_cfg)
-            m = r["metrics"]
-            bm_roi = twii_refs["rolling_3m"][idx]["roi_on_cost_pct"] if twii_refs else m["roi_on_cost_pct"]
-            r3_rounds.append({
-                "round_id": w["round_id"],
-                "label": w["label"],
-                "start": w["start"],
-                "end": w["end"],
-                **m,
-                "beat_twii": m["roi_on_cost_pct"] > bm_roi,
-            })
+        r6_rounds = _run_rolling(self.rolling_6m_windows, "rolling_6m", 3.0)
+        r3_rounds = _run_rolling(self.rolling_3m_windows, "rolling_3m", 3.0)
+        r1_rounds = _run_rolling(self.rolling_1m_windows, "rolling_1m", 2.0)
 
         def _summarize_rounds(rounds: List[Dict[str, Any]]) -> Dict[str, Any]:
             if not rounds:
-                return {"avg_roi_pct": 0.0, "win_rate_pct": 0.0, "best_roi_pct": 0.0, "worst_roi_pct": 0.0, "avg_mdd_pct": 0.0}
+                return {"rounds_count": 0, "avg_roi_pct": 0.0, "positive_rate_pct": 0.0, "beat_twii_rate_pct": 0.0, "best_roi_pct": 0.0, "worst_roi_pct": 0.0, "avg_mdd_pct": 0.0}
             rois = [x["roi_on_cost_pct"] for x in rounds]
             mdds = [x["mdd_pct"] for x in rounds]
             beats = sum(1 for x in rounds if x["beat_twii"])
@@ -350,6 +357,7 @@ class UnifiedResearchEngine:
             "1y": res_1y,
             "rolling_6m": {"summary": _summarize_rounds(r6_rounds), "rounds": r6_rounds},
             "rolling_3m": {"summary": _summarize_rounds(r3_rounds), "rounds": r3_rounds},
+            "rolling_1m": {"summary": _summarize_rounds(r1_rounds), "rounds": r1_rounds},
         }
 
     def generate_all_baselines(self) -> Dict[str, Any]:
@@ -360,6 +368,7 @@ class UnifiedResearchEngine:
         twii_refs = {
             "rolling_6m": twii_full["rolling_6m"]["rounds"],
             "rolling_3m": twii_full["rolling_3m"]["rounds"],
+            "rolling_1m": twii_full["rolling_1m"]["rounds"],
         }
 
         strategies_out: Dict[str, Any] = {}
@@ -427,6 +436,85 @@ class UnifiedResearchEngine:
             for m_key in ("5y", "3y", "1y"):
                 strategies_out[sid]["modes"][m_key].pop("symbol_stats", None)
 
+        # 區段趨勢與第1/2名統計 (參與對象：0050 / 盤後零股 / 多策略 Top1~3)
+        rank_candidates = ["0050", "odd_lot", "multi_top1", "multi_top2", "multi_top3"]
+        trend_ranking: Dict[str, Any] = {}
+        for rmode in ("rolling_1m", "rolling_3m", "rolling_6m"):
+            ref_rounds = strategies_out["twii"]["modes"][rmode]["rounds"]
+            per_round = []
+            agg = {
+                t: {
+                    "rounds_count": 0,
+                    "stats": {
+                        sid: {
+                            "id": sid,
+                            "name": strategies_out[sid]["name"],
+                            "color": strategies_out[sid]["color"],
+                            "first_count": 0,
+                            "second_count": 0,
+                            "top2_count": 0,
+                            "rois": [],
+                        }
+                        for sid in rank_candidates
+                    },
+                }
+                for t in ("BULL", "SIDEWAYS", "BEAR", "ALL")
+            }
+            for idx, ref in enumerate(ref_rounds):
+                trend = ref["trend"]
+                scores = []
+                for sid in rank_candidates:
+                    rr = strategies_out[sid]["modes"][rmode]["rounds"][idx]
+                    scores.append((sid, rr["roi_on_cost_pct"], rr["mdd_pct"]))
+                scores.sort(key=lambda x: x[1], reverse=True)
+                first_id, first_roi, _ = scores[0]
+                second_id, second_roi, _ = scores[1]
+                per_round.append({
+                    "round_id": ref["round_id"],
+                    "start": ref["start"],
+                    "end": ref["end"],
+                    "twii_ret_pct": ref["twii_ret_pct"],
+                    "trend": trend,
+                    "first_id": first_id,
+                    "first_name": strategies_out[first_id]["name"],
+                    "first_roi_pct": first_roi,
+                    "second_id": second_id,
+                    "second_name": strategies_out[second_id]["name"],
+                    "second_roi_pct": second_roi,
+                    "scores": {sid: r for sid, r, _ in scores},
+                })
+                for bucket in (trend, "ALL"):
+                    agg[bucket]["rounds_count"] += 1
+                    agg[bucket]["stats"][first_id]["first_count"] += 1
+                    agg[bucket]["stats"][first_id]["top2_count"] += 1
+                    agg[bucket]["stats"][second_id]["second_count"] += 1
+                    agg[bucket]["stats"][second_id]["top2_count"] += 1
+                    for sid, r, _ in scores:
+                        agg[bucket]["stats"][sid]["rois"].append(r)
+
+            summary_by_trend = {}
+            for t, b in agg.items():
+                rows = []
+                for sid, st in b["stats"].items():
+                    cnt = len(st["rois"])
+                    rows.append({
+                        "id": sid,
+                        "name": st["name"],
+                        "color": st["color"],
+                        "first_count": st["first_count"],
+                        "second_count": st["second_count"],
+                        "top2_count": st["top2_count"],
+                        "avg_roi_pct": round(sum(st["rois"]) / cnt, 2) if cnt else 0.0,
+                    })
+                rows.sort(key=lambda x: (-x["first_count"], -x["top2_count"], -x["avg_roi_pct"]))
+                summary_by_trend[t] = {"rounds_count": b["rounds_count"], "ranking": rows}
+
+            trend_ranking[rmode] = {
+                "candidates": rank_candidates,
+                "summary_by_trend": summary_by_trend,
+                "rounds": per_round,
+            }
+
         payload = {
             "project": "自動操盤戰略研究",
             "generated_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
@@ -441,9 +529,11 @@ class UnifiedResearchEngine:
                 "1y": {"start": self.dates_1y[0], "end": self.dates_1y[-1], "days": len(self.dates_1y)},
                 "rolling_6m_count": len(self.rolling_6m_windows),
                 "rolling_3m_count": len(self.rolling_3m_windows),
+                "rolling_1m_count": len(self.rolling_1m_windows),
             },
             "strategies": strategies_out,
             "high_win_variants": high_win_variants,
+            "trend_ranking": trend_ranking,
         }
 
         out_path = RESULTS_DIR / "unified_results.json"

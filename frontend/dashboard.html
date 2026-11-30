@@ -36,6 +36,7 @@
       <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn active px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">📊 總覽與報酬比較</button>
       <button onclick="switchTab('bigchart')" id="tab-bigchart" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">📈 超大趨勢圖</button>
       <button onclick="switchTab('highwin')" id="tab-highwin" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">🎯 高勝率篩選對照</button>
+      <button onclick="switchTab('trendrank')" id="tab-trendrank" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">🏆 區段趨勢與冠亞軍統計</button>
       <button onclick="refreshBaselines()" id="btn-refresh" class="hidden ml-1 px-3 py-1.5 rounded-lg text-xs border border-slate-700 text-slate-300 hover:bg-slate-800" title="重新執行本機 Python 回測">🔄 重跑基準</button>
     </div>
   </header>
@@ -64,6 +65,7 @@
             <button onclick="setMode('1y')" id="mode-1y" class="mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">一年</button>
             <button onclick="setMode('rolling_6m')" id="mode-rolling_6m" class="mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">六個月滾動</button>
             <button onclick="setMode('rolling_3m')" id="mode-rolling_3m" class="mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">三個月滾動</button>
+            <button onclick="setMode('rolling_1m')" id="mode-rolling_1m" class="mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">一個月滾動</button>
           </div>
           <div class="text-xs text-slate-300 font-medium" id="window-info-text">--</div>
         </div>
@@ -158,6 +160,7 @@
             <button onclick="setMode('1y')" id="bc-mode-1y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
             <button onclick="setMode('rolling_6m')" id="bc-mode-rolling_6m" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">六個月滾動</button>
             <button onclick="setMode('rolling_3m')" id="bc-mode-rolling_3m" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三個月滾動</button>
+            <button onclick="setMode('rolling_1m')" id="bc-mode-rolling_1m" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一個月滾動</button>
             <span class="text-slate-700 mx-1">|</span>
             <span class="text-xs text-slate-400">Y軸：</span>
             <button onclick="setYAxisMode('roi')" id="bc-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">累積報酬率 (%)</button>
@@ -194,6 +197,7 @@
           <button onclick="setMode('1y')" id="hw-mode-1y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
           <button onclick="setMode('rolling_6m')" id="hw-mode-rolling_6m" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">六個月滾動</button>
           <button onclick="setMode('rolling_3m')" id="hw-mode-rolling_3m" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三個月滾動</button>
+          <button onclick="setMode('rolling_1m')" id="hw-mode-rolling_1m" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一個月滾動</button>
           <span class="text-slate-700 mx-1">|</span>
           <button onclick="setYAxisMode('roi')" id="hw-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">報酬率 (%)</button>
           <button onclick="setYAxisMode('equity')" id="hw-y-eq" class="px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">總資產 (NT$)</button>
@@ -226,6 +230,39 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="hw-symbols-cards"></div>
     </section>
 
+    <!-- ==================== TAB 4: 區段趨勢與冠亞軍統計 ==================== -->
+    <section id="view-trendrank" class="hidden space-y-4">
+      <div class="card p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400">滾動區段週期：</span>
+          <button onclick="setTrendMode('rolling_1m')" id="tr-mode-rolling_1m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-sky-500 text-slate-950 font-bold">一個月滾動 (60輪)</button>
+          <button onclick="setTrendMode('rolling_3m')" id="tr-mode-rolling_3m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">三個月滾動 (20輪)</button>
+          <button onclick="setTrendMode('rolling_6m')" id="tr-mode-rolling_6m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">六個月滾動 (10輪)</button>
+        </div>
+        <div class="text-xs text-slate-400" id="tr-rule-desc">
+          趨勢分類：多頭 (&gt;+2% / 3·6M &gt;+3%) ｜ 盤整 (-2%~+2% / ±3%) ｜ 空頭 (&lt;-2% / &lt;-3%) ｜ 排名對象：0050、盤後零股、多策略 Top1~3
+        </div>
+      </div>
+
+      <!-- 三種趨勢總結卡片 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" id="tr-summary-cards"></div>
+
+      <!-- 各區段趨勢與第1/2名對比圖 -->
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-sm font-bold text-white">各滾動區段趨勢走勢與 5 組操作報酬率比對圖</h2>
+          <span class="text-xs text-slate-400" id="tr-chart-subtitle">--</span>
+        </div>
+        <div id="tr-chart" style="width: 100%; height: 460px;"></div>
+      </div>
+
+      <!-- 逐輪冠亞軍明細表 -->
+      <div class="card p-4 overflow-x-auto">
+        <h2 class="text-sm font-bold text-white mb-3">各區段大盤趨勢與第 1 / 第 2 名完整統計表</h2>
+        <table class="w-full text-xs text-left border-collapse min-w-[920px]" id="tr-rounds-table"></table>
+      </div>
+    </section>
+
   </main>
 
 <script>
@@ -238,16 +275,23 @@ const MODE_DESCRIPTIONS = {
   '1y': '計算方式：近一年連續模擬（初始 10 萬 ＋ 每週固定投入 5,000），檢視近期實戰表現。',
   'rolling_6m': '計算方式：每六個月獨立重開資金（初始 10 萬 ＋ 每週 5,000），互不串接，檢驗各半年度進場穩定度。',
   'rolling_3m': '計算方式：每三個月獨立重開資金（初始 10 萬 ＋ 每週 5,000），互不串接，檢驗短週期抗震與勝率。',
+  'rolling_1m': '計算方式：每一個月獨立重開資金（初始 10 萬 ＋ 每週 5,000），當月未觸發買進照實記 0%，檢驗極短週期爆發力。',
 };
 
 let DATA = null;
 let CURRENT_MODE = '5y';
 let Y_AXIS_MODE = 'roi';
 let HW_FILTER = 'all';
+let TR_MODE = 'rolling_1m';
 let HIDDEN_SERIES = new Set();
 let ovChart = null;
 let bigChart = null;
 let hwChart = null;
+let trChart = null;
+
+function isRollingMode(m) {
+  return m === 'rolling_6m' || m === 'rolling_3m' || m === 'rolling_1m';
+}
 
 function showError(msg) {
   document.getElementById('error-banner-text').textContent = msg;
@@ -350,7 +394,7 @@ async function refreshBaselines() {
 }
 
 function switchTab(tab) {
-  ['overview', 'bigchart', 'highwin'].forEach(t => {
+  ['overview', 'bigchart', 'highwin', 'trendrank'].forEach(t => {
     document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
   });
@@ -358,6 +402,8 @@ function switchTab(tab) {
     setTimeout(() => renderBigChart(), 50);
   } else if (tab === 'highwin') {
     setTimeout(() => renderHighWinTab(), 50);
+  } else if (tab === 'trendrank') {
+    setTimeout(() => renderTrendRankTab(), 50);
   } else if (tab === 'overview') {
     setTimeout(() => { if (ovChart) ovChart.resize(); }, 50);
   }
@@ -369,7 +415,7 @@ function setMode(mode) {
   const btn = document.getElementById('mode-' + mode);
   if (btn) btn.classList.add('active');
 
-  ['5y', '3y', '1y', 'rolling_6m', 'rolling_3m'].forEach(m => {
+  ['5y', '3y', '1y', 'rolling_6m', 'rolling_3m', 'rolling_1m'].forEach(m => {
     const b = document.getElementById('bc-mode-' + m);
     if (b) {
       b.className = (m === mode)
@@ -407,7 +453,7 @@ function setYAxisMode(ym) {
 function renderAll() {
   if (!DATA) return;
   hideError();
-  const isRolling = (CURRENT_MODE === 'rolling_6m' || CURRENT_MODE === 'rolling_3m');
+  const isRolling = isRollingMode(CURRENT_MODE);
   document.getElementById('continuous-panel').classList.toggle('hidden', isRolling);
   document.getElementById('rolling-panel').classList.toggle('hidden', !isRolling);
   document.getElementById('mode-desc-text').textContent = MODE_DESCRIPTIONS[CURRENT_MODE] || '';
@@ -420,7 +466,7 @@ function renderAll() {
     renderContinuousTable();
     renderOverviewChart();
   } else {
-    const cnt = CURRENT_MODE === 'rolling_6m' ? wInfo.rolling_6m_count : wInfo.rolling_3m_count;
+    const cnt = CURRENT_MODE === 'rolling_6m' ? wInfo.rolling_6m_count : (CURRENT_MODE === 'rolling_3m' ? wInfo.rolling_3m_count : wInfo.rolling_1m_count);
     document.getElementById('window-info-text').textContent = `滾動重開：${cnt} 輪獨立回測（每輪重置 10 萬 ＋ 每週 5,000）`;
     renderKpiCards(true);
     renderRollingTables();
@@ -582,7 +628,9 @@ function validateAndAlignRollingRounds(strats, mode) {
 function renderRollingTables() {
   const strats = getAllStrategies();
   const titleEl = document.getElementById('rolling-summary-title');
-  titleEl.textContent = CURRENT_MODE === 'rolling_6m' ? '每六個月重開一輪 — 總結表現' : '每三個月重開一輪 — 總結表現';
+  titleEl.textContent = CURRENT_MODE === 'rolling_6m'
+    ? '每六個月重開一輪 — 總結表現'
+    : (CURRENT_MODE === 'rolling_3m' ? '每三個月重開一輪 — 總結表現' : '每一個月重開一輪 — 總結表現');
 
   const { refRounds, alignedByStrat, errors } = validateAndAlignRollingRounds(strats, CURRENT_MODE);
   if (errors.length > 0) {
@@ -833,7 +881,7 @@ function renderChartInto(domId, existingChart, modeForChart) {
     return null;
   }
   const chart = existingChart || echarts.init(el);
-  const isRolling = (modeForChart === 'rolling_6m' || modeForChart === 'rolling_3m');
+  const isRolling = isRollingMode(modeForChart);
   const opt = isRolling ? buildRollingChartOption(modeForChart) : buildChartOption(modeForChart);
   chart.setOption(opt, true);
   chart.resize();
@@ -841,7 +889,7 @@ function renderChartInto(domId, existingChart, modeForChart) {
 }
 
 function renderOverviewChart() {
-  const mode = (CURRENT_MODE === 'rolling_6m' || CURRENT_MODE === 'rolling_3m') ? '5y' : CURRENT_MODE;
+  const mode = isRollingMode(CURRENT_MODE) ? '5y' : CURRENT_MODE;
   ovChart = renderChartInto('overview-chart', ovChart, mode);
 }
 
@@ -884,6 +932,8 @@ function renderBigChart() {
     noticeEl.textContent = '目前顯示：每六個月獨立重開一輪之各輪比較圖（每輪重置初始 10 萬 ＋ 每週 5,000，非五年連續資產曲線）';
   } else if (CURRENT_MODE === 'rolling_3m') {
     noticeEl.textContent = '目前顯示：每三個月獨立重開一輪之各輪比較圖（每輪重置初始 10 萬 ＋ 每週 5,000，非五年連續資產曲線）';
+  } else if (CURRENT_MODE === 'rolling_1m') {
+    noticeEl.textContent = '目前顯示：每一個月獨立重開一輪之各輪比較圖（每輪重置初始 10 萬 ＋ 每週 5,000，非五年連續資產曲線）';
   } else {
     const w = DATA.windows[CURRENT_MODE];
     noticeEl.textContent = `目前顯示：${CURRENT_MODE === '5y' ? '五年' : (CURRENT_MODE === '3y' ? '三年' : '一年')}連續資金模擬趨勢圖（${w.start} ~ ${w.end}）`;
@@ -922,7 +972,7 @@ function getHwSeriesList() {
 
 function renderHighWinTab() {
   if (!DATA || !DATA.high_win_variants) return;
-  const isRolling = (CURRENT_MODE === 'rolling_6m' || CURRENT_MODE === 'rolling_3m');
+  const isRolling = isRollingMode(CURRENT_MODE);
   const hwList = getHwSeriesList();
   const twii = DATA.strategies.twii;
   const etf0050 = DATA.strategies['0050'];
@@ -1133,10 +1183,139 @@ function renderHighWinTab() {
   }).join('');
 }
 
+function setTrendMode(m) {
+  TR_MODE = m;
+  ['rolling_1m', 'rolling_3m', 'rolling_6m'].forEach(k => {
+    const b = document.getElementById('tr-mode-' + k);
+    if (b) b.className = (k === m) ? 'tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-sky-500 text-slate-950 font-bold' : 'tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300';
+  });
+  renderTrendRankTab();
+}
+
+function renderTrendRankTab() {
+  const trData = DATA?.trend_ranking?.[TR_MODE];
+  if (!trData) return;
+  const trendMeta = [
+    { key: 'BULL', title: '📈 多頭段 (Bull)', border: 'border-l-rose-500', badge: 'bg-rose-950/70 text-rose-300 border-rose-700' },
+    { key: 'SIDEWAYS', title: '⚖️ 盤整段 (Sideways)', border: 'border-l-amber-400', badge: 'bg-amber-950/70 text-amber-300 border-amber-700' },
+    { key: 'BEAR', title: '📉 空頭段 (Bear)', border: 'border-l-emerald-500', badge: 'bg-emerald-950/70 text-emerald-300 border-emerald-700' },
+  ];
+
+  const cardsWrap = document.getElementById('tr-summary-cards');
+  cardsWrap.innerHTML = trendMeta.map(tm => {
+    const bucket = trData.summary_by_trend[tm.key];
+    const top1 = bucket.ranking[0];
+    const top2 = bucket.ranking[1];
+    return `
+      <div class="card p-4 border-l-4 ${tm.border} space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-sm text-white">${tm.title}</div>
+          <span class="text-xs text-slate-400">共 <strong class="text-white">${bucket.rounds_count}</strong> 個區段</span>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 text-xs space-y-1">
+          <div>🥇 奪冠最多：<span class="font-bold text-amber-300">${top1?.name || '-'}</span>（第1名 ${top1?.first_count || 0} 次｜前2名 ${top1?.top2_count || 0} 次）</div>
+          <div>🥈 亞軍/次強：<span class="font-semibold text-sky-300">${top2?.name || '-'}</span>（第1名 ${top2?.first_count || 0} 次｜前2名 ${top2?.top2_count || 0} 次）</div>
+        </div>
+        <table class="w-full text-[11px] text-left">
+          <thead><tr class="text-slate-400 border-b border-slate-800"><th class="py-1">操作策略</th><th class="py-1 text-right">第1名</th><th class="py-1 text-right">第2名</th><th class="py-1 text-right">前2名</th><th class="py-1 text-right">均報酬</th></tr></thead>
+          <tbody class="divide-y divide-slate-800/60">
+            ${bucket.ranking.map(r => `
+              <tr>
+                <td class="py-1 text-slate-200 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${r.color}"></span>${r.name}</td>
+                <td class="py-1 text-right font-bold text-amber-300">${r.first_count}</td>
+                <td class="py-1 text-right text-sky-300">${r.second_count}</td>
+                <td class="py-1 text-right font-semibold text-white">${r.top2_count}</td>
+                <td class="py-1 text-right ${pctColor(r.avg_roi_pct)}">${fmtPct(r.avg_roi_pct)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }).join('');
+
+  // 區段趨勢比對圖
+  const rounds = trData.rounds;
+  const modeLabel = TR_MODE === 'rolling_1m' ? '一個月滾動 (60輪)' : (TR_MODE === 'rolling_3m' ? '三個月滾動 (20輪)' : '六個月滾動 (10輪)');
+  document.getElementById('tr-chart-subtitle').textContent = `${modeLabel} ｜ X軸為各獨立區段，柱狀為 5 組操作報酬率，虛線為大盤 ^TWII 區段漲跌幅`;
+  const el = document.getElementById('tr-chart');
+  if (typeof echarts !== 'undefined') {
+    trChart = trChart || echarts.init(el);
+    const xLabels = rounds.map(r => `${r.round_id}\n${r.trend === 'BULL' ? '多' : (r.trend === 'BEAR' ? '空' : '盤')}`);
+    const series = [
+      {
+        name: '大盤 (^TWII 區段漲跌%)',
+        type: 'line',
+        lineStyle: { width: 2.2, type: 'dashed' },
+        itemStyle: { color: '#94a3b8' },
+        data: rounds.map(r => r.twii_ret_pct),
+      },
+      ...trData.candidates.map(sid => {
+        const s = DATA.strategies[sid];
+        return {
+          name: s.name,
+          type: 'bar',
+          barMaxWidth: 14,
+          itemStyle: { color: s.color },
+          emphasis: { focus: 'series' },
+          data: rounds.map(r => r.scores[sid]),
+        };
+      }),
+    ];
+    trChart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis', order: 'valueDesc',
+        backgroundColor: 'rgba(15, 23, 42, 0.95)', borderColor: '#334155', textStyle: { color: '#e2e8f0', fontSize: 12 },
+        valueFormatter: (v) => v == null ? '-' : `${Number(v).toFixed(2)}%`,
+      },
+      legend: { type: 'scroll', top: 4, textStyle: { color: '#cbd5e1', fontSize: 11 } },
+      grid: { left: 56, right: 20, top: 44, bottom: 56 },
+      dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', height: 22, bottom: 6 }],
+      xAxis: { type: 'category', data: xLabels, axisLabel: { color: '#94a3b8', fontSize: 10 } },
+      yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { color: '#1e293b' } }, axisLabel: { color: '#94a3b8', fontSize: 11, formatter: '{value}%' } },
+      series,
+    }, true);
+    trChart.resize();
+  }
+
+  // 逐輪冠亞軍明細表
+  const tbl = document.getElementById('tr-rounds-table');
+  const trendLabel = { BULL: '📈 多頭', SIDEWAYS: '⚖️ 盤整', BEAR: '📉 空頭' };
+  const trendCls = { BULL: 'text-rose-300', SIDEWAYS: 'text-amber-300', BEAR: 'text-emerald-300' };
+  tbl.innerHTML = `
+    <thead>
+      <tr class="border-b border-slate-800 text-slate-400">
+        <th class="py-2 px-2">輪次</th>
+        <th class="py-2 px-2">區間</th>
+        <th class="py-2 px-2 text-right">大盤漲跌</th>
+        <th class="py-2 px-2 text-center">趨勢</th>
+        <th class="py-2 px-2">🥇 第 1 名</th>
+        <th class="py-2 px-2">🥈 第 2 名</th>
+        ${trData.candidates.map(sid => `<th class="py-2 px-2 text-right whitespace-nowrap">${DATA.strategies[sid].name.split(' ')[0]}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-800/70">
+      ${rounds.map(r => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2 px-2 font-semibold text-sky-300">${r.round_id}</td>
+          <td class="py-2 px-2 text-slate-300 whitespace-nowrap">${r.start} ~ ${r.end}</td>
+          <td class="py-2 px-2 text-right font-semibold ${pctColor(r.twii_ret_pct)}">${fmtPct(r.twii_ret_pct)}</td>
+          <td class="py-2 px-2 text-center font-semibold whitespace-nowrap ${trendCls[r.trend]}">${trendLabel[r.trend]}</td>
+          <td class="py-2 px-2 whitespace-nowrap"><span class="text-amber-300 font-bold">${r.first_name.split(' ')[0]}</span> <span class="${pctColor(r.first_roi_pct)}">(${fmtPct(r.first_roi_pct)})</span></td>
+          <td class="py-2 px-2 whitespace-nowrap"><span class="text-sky-300 font-semibold">${r.second_name.split(' ')[0]}</span> <span class="${pctColor(r.second_roi_pct)}">(${fmtPct(r.second_roi_pct)})</span></td>
+          ${trData.candidates.map(sid => `<td class="py-2 px-2 text-right ${pctColor(r.scores[sid])}">${fmtPct(r.scores[sid])}</td>`).join('')}
+        </tr>
+      `).join('')}
+    </tbody>
+  `;
+}
+
 window.addEventListener('resize', () => {
   if (ovChart) ovChart.resize();
   if (bigChart) bigChart.resize();
   if (hwChart) hwChart.resize();
+  if (trChart) trChart.resize();
 });
 
 init();
