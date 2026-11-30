@@ -87,6 +87,7 @@
               <tr class="border-b border-slate-800 text-slate-400">
                 <th class="py-2 px-2">策略名稱</th>
                 <th class="py-2 px-2">類別</th>
+                <th class="py-2 px-2">實際起訖區間</th>
                 <th class="py-2 px-2 text-right">總投入本金</th>
                 <th class="py-2 px-2 text-right">期末總資產</th>
                 <th class="py-2 px-2 text-right">淨獲利</th>
@@ -147,28 +148,33 @@
 
     <!-- ==================== TAB 2: 超大趨勢圖 (專頁滿版) ==================== -->
     <section id="view-bigchart" class="hidden flex flex-col gap-3">
-      <div class="card p-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs text-slate-400">區間：</span>
-          <button onclick="setMode('5y')" id="bc-mode-5y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold">五年</button>
-          <button onclick="setMode('3y')" id="bc-mode-3y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三年</button>
-          <button onclick="setMode('1y')" id="bc-mode-1y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
-          <span class="text-slate-700 mx-1">|</span>
-          <span class="text-xs text-slate-400">Y軸：</span>
-          <button onclick="setYAxisMode('roi')" id="bc-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">累積報酬率 (%)</button>
-          <button onclick="setYAxisMode('equity')" id="bc-y-eq" class="px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">總資產 (NT$)</button>
+      <div class="card p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-slate-400">模式：</span>
+            <button onclick="setMode('5y')" id="bc-mode-5y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold">五年</button>
+            <button onclick="setMode('3y')" id="bc-mode-3y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三年</button>
+            <button onclick="setMode('1y')" id="bc-mode-1y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
+            <button onclick="setMode('rolling_6m')" id="bc-mode-rolling_6m" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">六個月滾動</button>
+            <button onclick="setMode('rolling_3m')" id="bc-mode-rolling_3m" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三個月滾動</button>
+            <span class="text-slate-700 mx-1">|</span>
+            <span class="text-xs text-slate-400">Y軸：</span>
+            <button onclick="setYAxisMode('roi')" id="bc-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">累積報酬率 (%)</button>
+            <button onclick="setYAxisMode('equity')" id="bc-y-eq" class="px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">總資產 (NT$)</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="applyPreset('all')" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">全部顯示</button>
+            <button onclick="applyPreset('main')" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">精簡主線</button>
+            <button onclick="applyPreset('ustw')" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">大盤＋美台</button>
+            <span class="text-slate-700 mx-0.5">|</span>
+            <div class="flex flex-wrap items-center gap-1.5" id="bigchart-toggles"></div>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button onclick="applyPreset('all')" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">全部顯示</button>
-          <button onclick="applyPreset('main')" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">精簡主線</button>
-          <button onclick="applyPreset('ustw')" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">大盤＋美台</button>
-          <span class="text-slate-700 mx-0.5">|</span>
-          <div class="flex flex-wrap items-center gap-1.5" id="bigchart-toggles"></div>
-        </div>
+        <div id="bigchart-mode-notice" class="text-xs text-sky-300 border-t border-slate-800/80 pt-1.5">--</div>
       </div>
 
       <div class="card p-2 flex-1">
-        <div id="big-chart" style="width: 100%; height: calc(100vh - 165px); min-height: 520px;"></div>
+        <div id="big-chart" style="width: 100%; height: calc(100vh - 195px); min-height: 500px;"></div>
       </div>
     </section>
 
@@ -311,7 +317,7 @@ function setMode(mode) {
   const btn = document.getElementById('mode-' + mode);
   if (btn) btn.classList.add('active');
 
-  ['5y', '3y', '1y'].forEach(m => {
+  ['5y', '3y', '1y', 'rolling_6m', 'rolling_3m'].forEach(m => {
     const b = document.getElementById('bc-mode-' + m);
     if (b) {
       b.className = (m === mode)
@@ -445,6 +451,8 @@ function renderContinuousTable() {
   const tbody = document.getElementById('continuous-tbody');
   tbody.innerHTML = strats.map(s => {
     const m = s.modes[CURRENT_MODE].metrics;
+    const pts = s.modes[CURRENT_MODE].curve || [];
+    const actualRange = pts.length ? `${pts[0].date} ~ ${pts[pts.length - 1].date}` : '無資料';
     const diff = m.roi_on_cost_pct - twiiRoi;
     return `
       <tr class="hover:bg-slate-800/40">
@@ -453,6 +461,7 @@ function renderContinuousTable() {
           ${s.name}
         </td>
         <td class="py-2.5 px-2 text-slate-400 whitespace-nowrap">${s.group}</td>
+        <td class="py-2.5 px-2 text-slate-400 whitespace-nowrap">${actualRange}</td>
         <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${fmtMoney(m.total_contributed)}</td>
         <td class="py-2.5 px-2 text-right font-semibold text-white whitespace-nowrap">${fmtMoney(m.final_equity)}</td>
         <td class="py-2.5 px-2 text-right whitespace-nowrap ${pctColor(m.net_profit)}">${fmtMoney(m.net_profit)}</td>
@@ -578,14 +587,14 @@ function buildValidatedDateAxis(strats, modeForChart) {
       seen.add(p.date);
       dateSet.add(p.date);
       const val = Y_AXIS_MODE === 'roi' ? p.roi_pct : p.equity;
-      if (val == null || Number.isNaN(Number(val))) {
+      if (val == null || !Number.isFinite(Number(val))) {
         badValCount++;
       } else {
         map[p.date] = Number(val);
       }
     });
     if (dupCount > 0) warnings.push(`${s.name} 存在 ${dupCount} 筆重複日期`);
-    if (badValCount > 0) warnings.push(`${s.name} 存在 ${badValCount} 筆空值或 NaN`);
+    if (badValCount > 0) warnings.push(`${s.name} 存在 ${badValCount} 筆空值、NaN 或 Infinity`);
     perStratMaps[s.id] = { map, start: pts[0]?.date, end: pts[pts.length - 1]?.date, count: pts.length };
   });
 
@@ -693,6 +702,66 @@ function buildChartOption(modeForChart) {
   };
 }
 
+function buildRollingChartOption(modeForChart) {
+  const strats = getAllStrategies();
+  const { refRounds, alignedByStrat, errors } = validateAndAlignRollingRounds(strats, modeForChart);
+  if (errors.length > 0) {
+    showError('滾動圖表輪次對齊異常：' + errors.slice(0, 3).join('；'));
+  }
+
+  const xLabels = refRounds.map(r => `${r.round_id}\n${r.start.slice(2)}~${r.end.slice(2)}`);
+  const series = strats
+    .filter(s => !HIDDEN_SERIES.has(s.id))
+    .map(s => {
+      const isBench = BENCHMARK_IDS.has(s.id);
+      return {
+        name: s.name,
+        type: isBench ? 'line' : 'bar',
+        barMaxWidth: 16,
+        lineStyle: isBench ? { width: 2.2, type: s.id === 'twii' ? 'dashed' : 'dotted' } : undefined,
+        itemStyle: { color: s.color },
+        emphasis: { focus: 'series' },
+        blur: { itemStyle: { opacity: 0.15 }, lineStyle: { opacity: 0.15 } },
+        data: refRounds.map(ref => {
+          const rr = alignedByStrat[s.id][`${ref.round_id}|${ref.start}|${ref.end}`];
+          if (!rr) return null;
+          return Y_AXIS_MODE === 'roi' ? rr.roi_on_cost_pct : rr.final_equity;
+        }),
+      };
+    });
+
+  return {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'axis',
+      order: 'valueDesc',
+      backgroundColor: 'rgba(15, 23, 42, 0.95)',
+      borderColor: '#334155',
+      textStyle: { color: '#e2e8f0', fontSize: 12 },
+      valueFormatter: (val) => val == null ? '缺資料' : (Y_AXIS_MODE === 'roi' ? `${Number(val).toFixed(2)}%` : fmtMoney(val)),
+    },
+    legend: { type: 'scroll', top: 4, textStyle: { color: '#cbd5e1', fontSize: 12 } },
+    grid: { left: 68, right: 24, top: 44, bottom: 62 },
+    xAxis: {
+      type: 'category',
+      data: xLabels,
+      axisLine: { lineStyle: { color: '#334155' } },
+      axisLabel: { color: '#94a3b8', fontSize: 10, interval: 0 },
+    },
+    yAxis: {
+      type: 'value',
+      scale: true,
+      splitLine: { lineStyle: { color: '#1e293b' } },
+      axisLabel: {
+        color: '#94a3b8',
+        fontSize: 11,
+        formatter: (v) => Y_AXIS_MODE === 'roi' ? `${v}%` : `${(v / 10000).toFixed(0)}萬`,
+      },
+    },
+    series,
+  };
+}
+
 function renderChartInto(domId, existingChart, modeForChart) {
   const el = document.getElementById(domId);
   if (typeof echarts === 'undefined') {
@@ -700,7 +769,9 @@ function renderChartInto(domId, existingChart, modeForChart) {
     return null;
   }
   const chart = existingChart || echarts.init(el);
-  chart.setOption(buildChartOption(modeForChart), true);
+  const isRolling = (modeForChart === 'rolling_6m' || modeForChart === 'rolling_3m');
+  const opt = isRolling ? buildRollingChartOption(modeForChart) : buildChartOption(modeForChart);
+  chart.setOption(opt, true);
   chart.resize();
   return chart;
 }
@@ -744,8 +815,16 @@ function applyPreset(preset) {
 }
 
 function renderBigChart() {
-  const mode = (CURRENT_MODE === 'rolling_6m' || CURRENT_MODE === 'rolling_3m') ? '5y' : CURRENT_MODE;
-  bigChart = renderChartInto('big-chart', bigChart, mode);
+  const noticeEl = document.getElementById('bigchart-mode-notice');
+  if (CURRENT_MODE === 'rolling_6m') {
+    noticeEl.textContent = '目前顯示：每六個月獨立重開一輪之各輪比較圖（每輪重置初始 10 萬 ＋ 每週 5,000，非五年連續資產曲線）';
+  } else if (CURRENT_MODE === 'rolling_3m') {
+    noticeEl.textContent = '目前顯示：每三個月獨立重開一輪之各輪比較圖（每輪重置初始 10 萬 ＋ 每週 5,000，非五年連續資產曲線）';
+  } else {
+    const w = DATA.windows[CURRENT_MODE];
+    noticeEl.textContent = `目前顯示：${CURRENT_MODE === '5y' ? '五年' : (CURRENT_MODE === '3y' ? '三年' : '一年')}連續資金模擬趨勢圖（${w.start} ~ ${w.end}）`;
+  }
+  bigChart = renderChartInto('big-chart', bigChart, CURRENT_MODE);
 }
 
 window.addEventListener('resize', () => {
