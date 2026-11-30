@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-30T14:19:33+08:00",
-  "result_sha256": "0fb4aa98058c469858c869d419eecdf6ea451a6dfd2eef93caa4f745e64f2ada",
+  "generated_at": "2026-11-30T15:33:47+08:00",
+  "result_sha256": "fc286a36436e7929d2e5f8e1dc0dee483037436a6e921ccc9d93b973011e01b1",
   "parquet_source": "C:\\Users\\USER\\Desktop\\Antigravity\\tw-active-growth-platform\\backend\\data_store\\parquet",
   "yahoo_extra": {
     "00631L": {

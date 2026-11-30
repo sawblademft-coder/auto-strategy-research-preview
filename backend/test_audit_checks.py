@@ -61,6 +61,22 @@ def test_unified_results_alignment_and_integrity() -> None:
             else:
                 assert keys == ref_keys, f"{sid} {rmode} 輪次對齊不一致"
 
+    # 驗證高勝率篩選對照版 (移除賠率 > 50% 標的)
+    hw_vars = data.get("high_win_variants", {})
+    expected_hw = ["us_tw_swing_hw", "odd_lot_hw", "multi_top1_hw", "multi_top2_hw", "multi_top3_hw"]
+    for hid in expected_hw:
+        assert hid in hw_vars, f"缺少高勝率對照版: {hid}"
+        h = hw_vars[hid]
+        for rs in h["removed_symbols"]:
+            assert rs["loss_rate_pct"] > 50.0, f"{hid} 移除標的 {rs['sym']} 虧損率未超過 50%: {rs['loss_rate_pct']}"
+        for ks in h["kept_symbols"]:
+            assert ks["loss_rate_pct"] <= 50.0, f"{hid} 保留標的 {ks['sym']} 虧損率超過 50%: {ks['loss_rate_pct']}"
+        for mode in ("5y", "3y", "1y"):
+            m = h["modes"][mode]["metrics"]
+            assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
+            dates = [p["date"] for p in h["modes"][mode]["curve"]]
+            assert len(dates) == len(set(dates))
+
 
 if __name__ == "__main__":
     test_unified_results_alignment_and_integrity()

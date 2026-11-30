@@ -71,6 +71,7 @@ def sim_benchmark_dca(
     contrib = INITIAL_CAPITAL
     total_divs = 0.0
     cashflows: List[Tuple[str, float]] = [(dates[0], -INITIAL_CAPITAL)]
+    symbol_stats: Dict[str, Dict[str, int]] = {}
     curve = []
 
     for idx, dt in enumerate(dates):
@@ -107,7 +108,7 @@ def sim_benchmark_dca(
         curve.append({"date": dt, "equity": round(eq, 2), "contributed": round(contrib, 2), "roi_pct": round(roi, 2)})
 
     metrics = compute_dca_metrics(curve, cashflows, total_divs)
-    return {"curve": curve, "metrics": metrics}
+    return {"curve": curve, "metrics": metrics, "symbol_stats": symbol_stats}
 
 
 # ==============================================================================
@@ -143,7 +144,15 @@ def sim_us_tw_swing_dca(
     cashflows: List[Tuple[str, float]] = [(dates[0], -INITIAL_CAPITAL)]
     positions: Dict[str, Dict[str, Any]] = {}
     pending_orders: List[Dict[str, Any]] = []
+    symbol_stats: Dict[str, Dict[str, int]] = {}
     curve = []
+
+    def _rec_trade(sym: str, is_win: bool) -> None:
+        st = symbol_stats.setdefault(sym, {"wins": 0, "losses": 0})
+        if is_win:
+            st["wins"] += 1
+        else:
+            st["losses"] += 1
 
     for idx, dt in enumerate(dates):
         if idx > 0 and dt in week_first:
@@ -182,7 +191,9 @@ def sim_us_tw_swing_dca(
             if order["side"] == "SELL" and sym in positions:
                 pos = positions.pop(sym)
                 px = bar["raw_open"]
-                cash += _sell_proceeds(px, pos["shares"], False, FEE_RATE, SLIPPAGE_RATE)
+                proc = _sell_proceeds(px, pos["shares"], False, FEE_RATE, SLIPPAGE_RATE)
+                cash += proc
+                _rec_trade(sym, proc >= pos["costBasis"])
             elif order["side"] == "BUY" and sym not in positions:
                 px = bar["raw_open"] * (1.0 + SLIPPAGE_RATE)
                 if px <= 0:
@@ -202,6 +213,7 @@ def sim_us_tw_swing_dca(
                         "sym": sym, "mod": order["mod"], "shares": shares,
                         "avgCost": px, "adjEntryRef": bar["adj_close"],
                         "lastRaw": bar["raw_close"], "peakAdj": bar["adj_close"],
+                        "costBasis": cost,
                     }
         pending_orders = deferred
 
@@ -240,7 +252,7 @@ def sim_us_tw_swing_dca(
         curve.append({"date": dt, "equity": round(eq, 2), "contributed": round(contrib, 2), "roi_pct": round(roi, 2)})
 
     metrics = compute_dca_metrics(curve, cashflows, total_divs)
-    return {"curve": curve, "metrics": metrics}
+    return {"curve": curve, "metrics": metrics, "symbol_stats": symbol_stats}
 
 
 # ==============================================================================
@@ -290,6 +302,7 @@ def sim_odd_lot_dca(
     cashflows: List[Tuple[str, float]] = [(dates[0], -INITIAL_CAPITAL)]
     positions: Dict[str, Dict[str, Any]] = {}
     pending_buys: List[str] = []
+    symbol_stats: Dict[str, Dict[str, int]] = {}
     curve = []
     max_holdings = 8
 
@@ -315,7 +328,13 @@ def sim_odd_lot_dca(
             if not b or b["volume"] <= 0:
                 continue
             px = b["raw_open"] if b["raw_open"] > 0 else b["raw_close"]
-            cash += _sell_proceeds(px, pos["shares"], bool(is_etf_map.get(sym, False)), ODD_LOT_FEE_RATE, SLIPPAGE_RATE)
+            proc = _sell_proceeds(px, pos["shares"], bool(is_etf_map.get(sym, False)), ODD_LOT_FEE_RATE, SLIPPAGE_RATE)
+            cash += proc
+            st = symbol_stats.setdefault(sym, {"wins": 0, "losses": 0})
+            if proc >= pos["cost_basis"]:
+                st["wins"] += 1
+            else:
+                st["losses"] += 1
             del positions[sym]
 
         # 執行進場 (T+1 開盤)
@@ -340,6 +359,7 @@ def sim_odd_lot_dca(
                     positions[sym] = {
                         "shares": shares, "entry_px": px, "entry_idx": idx,
                         "peak_adj": b["close"], "last_raw": b["raw_close"], "pending_exit": False,
+                        "cost_basis": cost,
                     }
         pending_buys = []
 
@@ -377,7 +397,7 @@ def sim_odd_lot_dca(
         curve.append({"date": dt, "equity": round(eq, 2), "contributed": round(contrib, 2), "roi_pct": round(roi, 2)})
 
     metrics = compute_dca_metrics(curve, cashflows, total_divs)
-    return {"curve": curve, "metrics": metrics}
+    return {"curve": curve, "metrics": metrics, "symbol_stats": symbol_stats}
 
 
 # ==============================================================================
@@ -403,6 +423,7 @@ def sim_multi_strategy_dca(
     positions: Dict[str, Dict[str, Any]] = {}
     cooldown: Dict[str, int] = {}
     pending_buys: List[str] = []
+    symbol_stats: Dict[str, Dict[str, int]] = {}
     curve = []
     max_holdings = 8
 
@@ -430,7 +451,13 @@ def sim_multi_strategy_dca(
             px = bar["raw_open"] if bar["raw_open"] > 0 else bar["raw_close"]
             sell_all = not pos["pending_exit"].startswith("O1_PARTIAL")
             qty = pos["shares"] if sell_all else max(1, pos["shares"] // 2)
-            cash += _sell_proceeds(px, qty, pos["is_etf"], FEE_RATE, SLIPPAGE_RATE)
+            proc = _sell_proceeds(px, qty, pos["is_etf"], FEE_RATE, SLIPPAGE_RATE)
+            cash += proc
+            st = symbol_stats.setdefault(sym, {"wins": 0, "losses": 0})
+            if proc >= pos["entry_px"] * qty:
+                st["wins"] += 1
+            else:
+                st["losses"] += 1
             if sell_all or qty >= pos["shares"]:
                 del positions[sym]
                 cooldown[sym] = day_idx + 5
@@ -518,7 +545,7 @@ def sim_multi_strategy_dca(
         curve.append({"date": dt, "equity": round(eq, 2), "contributed": round(contrib, 2), "roi_pct": round(roi, 2)})
 
     metrics = compute_dca_metrics(curve, cashflows, total_divs)
-    return {"curve": curve, "metrics": metrics}
+    return {"curve": curve, "metrics": metrics, "symbol_stats": symbol_stats}
 
 
 # ==============================================================================
@@ -543,6 +570,7 @@ def sim_active_growth_dca(
     pos: Dict[str, Dict[str, Any]] = {}
     cooldown: Dict[str, int] = {}
     pending_buys: List[str] = []
+    symbol_stats: Dict[str, Dict[str, int]] = {}
     curve = []
     max_holdings = 4
 
@@ -635,4 +663,4 @@ def sim_active_growth_dca(
         curve.append({"date": dt, "equity": round(eq, 2), "contributed": round(contrib, 2), "roi_pct": round(roi, 2)})
 
     metrics = compute_dca_metrics(curve, cashflows, total_divs)
-    return {"curve": curve, "metrics": metrics}
+    return {"curve": curve, "metrics": metrics, "symbol_stats": symbol_stats}

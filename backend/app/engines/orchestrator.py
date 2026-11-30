@@ -82,6 +82,9 @@ class UnifiedResearchEngine:
 
         self.etf_set = set(instruments[instruments["is_etf"]]["symbol"].tolist())
         self.market_map = dict(zip(instruments["symbol"], instruments["market"]))
+        self.name_map = dict(zip(instruments["symbol"], instruments["name"]))
+        for u in US_TW_UNIVERSE:
+            self.name_map.setdefault(u["sym"], u["name"])
 
         # 載入 tw-backtest-platform 指標與訊號模組 (避免與本專案 app.config 衝突)
         import importlib.util
@@ -371,6 +374,59 @@ class UnifiedResearchEngine:
                 "modes": data,
             }
 
+        # 依 5 年期全期交易紀錄，移除「賠率（虧損率）> 50%」的標的，僅做剩餘高勝率標的重測
+        hw_specs = [
+            {"id": "us_tw_swing_hw", "base_id": "us_tw_swing", "name": "美台政商 (高勝率版)", "color": "#06b6d4"},
+            {"id": "odd_lot_hw", "base_id": "odd_lot", "name": "盤後零股 (高勝率版)", "color": "#fde047"},
+            {"id": "multi_top1_hw", "base_id": "multi_top1", "name": "多策略 Top1 (高勝率版)", "color": "#fb7185"},
+            {"id": "multi_top2_hw", "base_id": "multi_top2", "name": "多策略 Top2 (高勝率版)", "color": "#e879f9"},
+            {"id": "multi_top3_hw", "base_id": "multi_top3", "name": "多策略 Top3 (高勝率版)", "color": "#fdba74"},
+        ]
+        high_win_variants: Dict[str, Any] = {}
+        for hspec in hw_specs:
+            base_id = hspec["base_id"]
+            sym_stats = strategies_out[base_id]["modes"]["5y"].get("symbol_stats", {})
+            removed = []
+            kept = []
+            for sym, st in sorted(sym_stats.items()):
+                tot = st["wins"] + st["losses"]
+                if tot == 0:
+                    continue
+                loss_rate = st["losses"] / tot * 100.0
+                win_rate = st["wins"] / tot * 100.0
+                entry = {
+                    "sym": sym,
+                    "name": self.name_map.get(sym, sym),
+                    "wins": st["wins"],
+                    "losses": st["losses"],
+                    "total": tot,
+                    "win_rate_pct": round(win_rate, 1),
+                    "loss_rate_pct": round(loss_rate, 1),
+                }
+                if loss_rate > 50.0:
+                    removed.append(entry)
+                else:
+                    kept.append(entry)
+
+            excl_syms = [x["sym"] for x in removed]
+            hw_modes = self.run_all_modes_for_strategy(base_id, {"exclude_symbols": excl_syms}, twii_refs)
+            # 清理暫存 symbol_stats 避免 JSON 膨脹
+            for m_key in ("5y", "3y", "1y"):
+                hw_modes[m_key].pop("symbol_stats", None)
+            high_win_variants[hspec["id"]] = {
+                **hspec,
+                "group": "高勝率篩選實驗",
+                "removed_count": len(removed),
+                "kept_count": len(kept),
+                "removed_symbols": sorted(removed, key=lambda x: (-x["loss_rate_pct"], -x["total"])),
+                "kept_symbols": sorted(kept, key=lambda x: (-x["win_rate_pct"], -x["total"])),
+                "modes": hw_modes,
+            }
+
+        for sid in strategies_out:
+            for m_key in ("5y", "3y", "1y"):
+                strategies_out[sid]["modes"][m_key].pop("symbol_stats", None)
+
         payload = {
             "project": "自動操盤戰略研究",
             "generated_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
@@ -386,8 +442,8 @@ class UnifiedResearchEngine:
                 "rolling_6m_count": len(self.rolling_6m_windows),
                 "rolling_3m_count": len(self.rolling_3m_windows),
             },
-            "us_tw_universe": US_TW_UNIVERSE,
             "strategies": strategies_out,
+            "high_win_variants": high_win_variants,
         }
 
         out_path = RESULTS_DIR / "unified_results.json"

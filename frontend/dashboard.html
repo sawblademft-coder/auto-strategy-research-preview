@@ -35,6 +35,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn active px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">📊 總覽與報酬比較</button>
       <button onclick="switchTab('bigchart')" id="tab-bigchart" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">📈 超大趨勢圖</button>
+      <button onclick="switchTab('highwin')" id="tab-highwin" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">🎯 高勝率篩選對照</button>
       <button onclick="refreshBaselines()" id="btn-refresh" class="hidden ml-1 px-3 py-1.5 rounded-lg text-xs border border-slate-700 text-slate-300 hover:bg-slate-800" title="重新執行本機 Python 回測">🔄 重跑基準</button>
     </div>
   </header>
@@ -178,6 +179,53 @@
       </div>
     </section>
 
+    <!-- ==================== TAB 3: 高勝率篩選對照 (舊版 vs 新版 vs 大盤/0050) ==================== -->
+    <section id="view-highwin" class="hidden space-y-4">
+      <div class="p-3 rounded-lg bg-amber-950/40 border border-amber-700/60 text-amber-200 text-xs leading-relaxed">
+        <strong>🎯 高勝率篩選對照規則：</strong>依各策略 5 年全期已平倉交易紀錄，將<strong>虧損率（賠率）&gt; 50%</strong> 的標的移除，僅以剩餘勝率 &ge; 50% 的標的（不新增其他標的）按相同資金規則（初始 NT$ 100,000 ＋ 每週 NT$ 5,000）重測。
+        <span class="text-amber-300/80">（註：此為全期事後體質診斷實驗，含全期擇優偏差，請搭配大盤、0050 與舊版原策略共同比對。）</span>
+      </div>
+
+      <div class="card p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-400">模式：</span>
+          <button onclick="setMode('5y')" id="hw-mode-5y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold">五年</button>
+          <button onclick="setMode('3y')" id="hw-mode-3y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三年</button>
+          <button onclick="setMode('1y')" id="hw-mode-1y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
+          <button onclick="setMode('rolling_6m')" id="hw-mode-rolling_6m" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">六個月滾動</button>
+          <button onclick="setMode('rolling_3m')" id="hw-mode-rolling_3m" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三個月滾動</button>
+          <span class="text-slate-700 mx-1">|</span>
+          <button onclick="setYAxisMode('roi')" id="hw-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">報酬率 (%)</button>
+          <button onclick="setYAxisMode('equity')" id="hw-y-eq" class="px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">總資產 (NT$)</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-400">聚焦對照：</span>
+          <button onclick="setHwFilter('all')" id="hw-f-all" class="hw-filter-btn px-2.5 py-1 rounded text-xs bg-sky-600 text-white">全部 (大盤/0050/舊版/新版)</button>
+          <button onclick="setHwFilter('us_tw_swing')" id="hw-f-us_tw_swing" class="hw-filter-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">美台 舊vs新</button>
+          <button onclick="setHwFilter('odd_lot')" id="hw-f-odd_lot" class="hw-filter-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">盤後零股 舊vs新</button>
+          <button onclick="setHwFilter('multi')" id="hw-f-multi" class="hw-filter-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">多策略Top1~3 舊vs新</button>
+        </div>
+      </div>
+
+      <!-- 舊版 vs 新版 vs 大盤/0050 比較表 -->
+      <div class="card p-4 overflow-x-auto">
+        <h2 class="text-sm font-bold text-white mb-3" id="hw-table-title">大盤 / 台灣50 / 舊版 / 高勝率新版 績效對照表</h2>
+        <table class="w-full text-xs text-left border-collapse min-w-[880px]" id="hw-compare-table"></table>
+      </div>
+
+      <!-- 高勝率對照趨勢圖 -->
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-sm font-bold text-white" id="hw-chart-title">舊版 vs 高勝率新版 vs 大盤/0050 趨勢比較圖</h2>
+          <span class="text-xs text-slate-400" id="hw-chart-subtitle">--</span>
+        </div>
+        <div id="hw-chart" style="width: 100%; height: 500px;"></div>
+      </div>
+
+      <!-- 各策略被移除與保留標的明細 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" id="hw-symbols-cards"></div>
+    </section>
+
   </main>
 
 <script>
@@ -195,9 +243,11 @@ const MODE_DESCRIPTIONS = {
 let DATA = null;
 let CURRENT_MODE = '5y';
 let Y_AXIS_MODE = 'roi';
+let HW_FILTER = 'all';
 let HIDDEN_SERIES = new Set();
 let ovChart = null;
 let bigChart = null;
+let hwChart = null;
 
 function showError(msg) {
   document.getElementById('error-banner-text').textContent = msg;
@@ -300,12 +350,14 @@ async function refreshBaselines() {
 }
 
 function switchTab(tab) {
-  ['overview', 'bigchart'].forEach(t => {
+  ['overview', 'bigchart', 'highwin'].forEach(t => {
     document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
   });
   if (tab === 'bigchart') {
     setTimeout(() => renderBigChart(), 50);
+  } else if (tab === 'highwin') {
+    setTimeout(() => renderHighWinTab(), 50);
   } else if (tab === 'overview') {
     setTimeout(() => { if (ovChart) ovChart.resize(); }, 50);
   }
@@ -324,23 +376,32 @@ function setMode(mode) {
         ? 'bc-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold'
         : 'bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
     }
+    const hb = document.getElementById('hw-mode-' + m);
+    if (hb) {
+      hb.className = (m === mode)
+        ? 'hw-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold'
+        : 'hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
+    }
   });
   renderAll();
 }
 
 function setYAxisMode(ym) {
   Y_AXIS_MODE = ym;
-  ['ov-y-roi', 'bc-y-roi'].forEach(id => {
+  ['ov-y-roi', 'bc-y-roi', 'hw-y-roi'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.className = ym === 'roi' ? 'px-2.5 py-1 rounded text-xs bg-sky-600 text-white' : 'px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
   });
-  ['ov-y-eq', 'bc-y-eq'].forEach(id => {
+  ['ov-y-eq', 'bc-y-eq', 'hw-y-eq'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.className = ym === 'equity' ? 'px-2.5 py-1 rounded text-xs bg-sky-600 text-white' : 'px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
   });
   document.getElementById('overview-chart-title').textContent = ym === 'roi' ? '累積報酬率 (%) 走勢預覽' : '總資產 (NT$) 走勢預覽';
   renderOverviewChart();
   renderBigChart();
+  if (!document.getElementById('view-highwin').classList.contains('hidden')) {
+    renderHighWinTab();
+  }
 }
 
 function renderAll() {
@@ -367,6 +428,9 @@ function renderAll() {
   renderBigChartToggles();
   if (!document.getElementById('view-bigchart').classList.contains('hidden')) {
     renderBigChart();
+  }
+  if (!document.getElementById('view-highwin').classList.contains('hidden')) {
+    renderHighWinTab();
   }
 }
 
@@ -827,9 +891,252 @@ function renderBigChart() {
   bigChart = renderChartInto('big-chart', bigChart, CURRENT_MODE);
 }
 
+function setHwFilter(f) {
+  HW_FILTER = f;
+  ['all', 'us_tw_swing', 'odd_lot', 'multi'].forEach(k => {
+    const b = document.getElementById('hw-f-' + k);
+    if (b) b.className = (k === f) ? 'hw-filter-btn px-2.5 py-1 rounded text-xs bg-sky-600 text-white' : 'hw-filter-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
+  });
+  renderHighWinTab();
+}
+
+function getHwSeriesList() {
+  const hwMap = DATA?.high_win_variants || {};
+  const list = [DATA.strategies.twii, DATA.strategies['0050']];
+  const baseKeys = HW_FILTER === 'us_tw_swing'
+    ? ['us_tw_swing']
+    : (HW_FILTER === 'odd_lot'
+      ? ['odd_lot']
+      : (HW_FILTER === 'multi'
+        ? ['multi_top1', 'multi_top2', 'multi_top3']
+        : ['us_tw_swing', 'odd_lot', 'multi_top1', 'multi_top2', 'multi_top3']));
+
+  baseKeys.forEach(bk => {
+    const orig = DATA.strategies[bk];
+    const hw = hwMap[bk + '_hw'];
+    if (orig) list.push({ ...orig, _hwRole: 'orig' });
+    if (hw) list.push({ ...hw, _hwRole: 'hw' });
+  });
+  return list;
+}
+
+function renderHighWinTab() {
+  if (!DATA || !DATA.high_win_variants) return;
+  const isRolling = (CURRENT_MODE === 'rolling_6m' || CURRENT_MODE === 'rolling_3m');
+  const hwList = getHwSeriesList();
+  const twii = DATA.strategies.twii;
+  const etf0050 = DATA.strategies['0050'];
+  const tbl = document.getElementById('hw-compare-table');
+
+  if (!isRolling) {
+    const twiiRoi = twii.modes[CURRENT_MODE].metrics.roi_on_cost_pct;
+    tbl.innerHTML = `
+      <thead>
+        <tr class="border-b border-slate-800 text-slate-400">
+          <th class="py-2 px-2">策略 / 基準</th>
+          <th class="py-2 px-2">版本</th>
+          <th class="py-2 px-2 text-right">篩選標的情況</th>
+          <th class="py-2 px-2 text-right">期末總資產</th>
+          <th class="py-2 px-2 text-right">累積報酬率</th>
+          <th class="py-2 px-2 text-right">年化 (XIRR)</th>
+          <th class="py-2 px-2 text-right">最大回撤 (MDD)</th>
+          <th class="py-2 px-2 text-right">vs 舊版原策略</th>
+          <th class="py-2 px-2 text-right">vs 加權大盤</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/70">
+        ${hwList.map(s => {
+          const m = s.modes[CURRENT_MODE].metrics;
+          const isHw = s._hwRole === 'hw';
+          const isBench = BENCHMARK_IDS.has(s.id);
+          const origRoi = isHw ? DATA.strategies[s.base_id].modes[CURRENT_MODE].metrics.roi_on_cost_pct : null;
+          const vsOrig = isHw ? (m.roi_on_cost_pct - origRoi) : null;
+          const vsTwii = m.roi_on_cost_pct - twiiRoi;
+          const symInfo = isHw ? `移除 ${s.removed_count} / 保留 ${s.kept_count}` : (isBench ? '基準' : '全標的');
+          return `
+            <tr class="${isHw ? 'bg-slate-900/60' : ''} hover:bg-slate-800/40">
+              <td class="py-2 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap">
+                <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${s.color}"></span>${s.name}
+              </td>
+              <td class="py-2 px-2 whitespace-nowrap ${isHw ? 'text-amber-300 font-bold' : 'text-slate-400'}">${isBench ? '大盤基準' : (isHw ? '高勝率新版' : '舊版原策略')}</td>
+              <td class="py-2 px-2 text-right text-slate-300 whitespace-nowrap">${symInfo}</td>
+              <td class="py-2 px-2 text-right font-semibold text-white whitespace-nowrap">${fmtMoney(m.final_equity)}</td>
+              <td class="py-2 px-2 text-right font-bold whitespace-nowrap ${pctColor(m.roi_on_cost_pct)}">${fmtPct(m.roi_on_cost_pct)}</td>
+              <td class="py-2 px-2 text-right whitespace-nowrap ${pctColor(m.xirr_pct)}">${fmtPct(m.xirr_pct)}</td>
+              <td class="py-2 px-2 text-right text-emerald-400 whitespace-nowrap">${m.mdd_pct.toFixed(2)}%</td>
+              <td class="py-2 px-2 text-right font-semibold whitespace-nowrap ${vsOrig == null ? 'text-slate-500' : pctColor(vsOrig)}">${vsOrig == null ? '-' : fmtPct(vsOrig)}</td>
+              <td class="py-2 px-2 text-right font-semibold whitespace-nowrap ${s.id === 'twii' ? 'text-slate-500' : pctColor(vsTwii)}">${s.id === 'twii' ? '基準' : fmtPct(vsTwii)}</td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    `;
+  } else {
+    const twiiAvg = twii.modes[CURRENT_MODE].summary.avg_roi_pct;
+    tbl.innerHTML = `
+      <thead>
+        <tr class="border-b border-slate-800 text-slate-400">
+          <th class="py-2 px-2">策略 / 基準</th>
+          <th class="py-2 px-2">版本</th>
+          <th class="py-2 px-2 text-right">輪數</th>
+          <th class="py-2 px-2 text-right">平均單輪報酬率</th>
+          <th class="py-2 px-2 text-right">打敗大盤勝率</th>
+          <th class="py-2 px-2 text-right">最佳單輪</th>
+          <th class="py-2 px-2 text-right">最差單輪</th>
+          <th class="py-2 px-2 text-right">平均 MDD</th>
+          <th class="py-2 px-2 text-right">vs 舊版平均</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/70">
+        ${hwList.map(s => {
+          const sm = s.modes[CURRENT_MODE].summary;
+          const isHw = s._hwRole === 'hw';
+          const isBench = BENCHMARK_IDS.has(s.id);
+          const origAvg = isHw ? DATA.strategies[s.base_id].modes[CURRENT_MODE].summary.avg_roi_pct : null;
+          const vsOrig = isHw ? (sm.avg_roi_pct - origAvg) : null;
+          return `
+            <tr class="${isHw ? 'bg-slate-900/60' : ''} hover:bg-slate-800/40">
+              <td class="py-2 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap">
+                <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${s.color}"></span>${s.name}
+              </td>
+              <td class="py-2 px-2 whitespace-nowrap ${isHw ? 'text-amber-300 font-bold' : 'text-slate-400'}">${isBench ? '大盤基準' : (isHw ? '高勝率新版' : '舊版原策略')}</td>
+              <td class="py-2 px-2 text-right text-slate-300">${sm.rounds_count}</td>
+              <td class="py-2 px-2 text-right font-bold ${pctColor(sm.avg_roi_pct)}">${fmtPct(sm.avg_roi_pct)}</td>
+              <td class="py-2 px-2 text-right text-amber-300">${s.id === 'twii' ? '基準' : sm.beat_twii_rate_pct + '%'}</td>
+              <td class="py-2 px-2 text-right text-rose-400">${fmtPct(sm.best_roi_pct)}</td>
+              <td class="py-2 px-2 text-right text-emerald-400">${fmtPct(sm.worst_roi_pct)}</td>
+              <td class="py-2 px-2 text-right text-slate-300">${sm.avg_mdd_pct.toFixed(2)}%</td>
+              <td class="py-2 px-2 text-right font-semibold ${vsOrig == null ? 'text-slate-500' : pctColor(vsOrig)}">${vsOrig == null ? '-' : fmtPct(vsOrig)}</td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    `;
+  }
+
+  // 繪製高勝率對照圖 (使用同一套日期軸 / 滾動輪次驗證)
+  document.getElementById('hw-chart-subtitle').textContent = MODE_DESCRIPTIONS[CURRENT_MODE] || '';
+  const el = document.getElementById('hw-chart');
+  if (typeof echarts !== 'undefined') {
+    hwChart = hwChart || echarts.init(el);
+    if (!isRolling) {
+      const { commonDates, perStratMaps } = buildValidatedDateAxis(hwList, CURRENT_MODE);
+      const series = hwList.map(s => {
+        const isBench = BENCHMARK_IDS.has(s.id);
+        const isHw = s._hwRole === 'hw';
+        return {
+          name: s.name,
+          type: 'line',
+          showSymbol: false,
+          lineStyle: {
+            width: isHw ? 3 : (isBench ? 1.8 : 1.6),
+            type: s.id === 'twii' ? 'dashed' : (s.id === '0050' ? 'dotted' : (isHw ? 'solid' : 'dashed')),
+            opacity: isHw || isBench ? 1.0 : 0.65,
+          },
+          itemStyle: { color: s.color },
+          emphasis: { focus: 'series', lineStyle: { width: 4 } },
+          blur: { lineStyle: { opacity: 0.12 } },
+          endLabel: {
+            show: isHw || isBench,
+            color: s.color,
+            fontSize: 11,
+            fontWeight: 'bold',
+            formatter: (p) => p.value == null ? '' : `${s.name.split(' ')[0]} ${Y_AXIS_MODE === 'roi' ? Number(p.value).toFixed(1) + '%' : (Number(p.value)/10000).toFixed(0) + '萬'}`,
+          },
+          labelLayout: { moveOverlap: 'shiftY' },
+          data: commonDates.map(d => perStratMaps[s.id].map[d] ?? null),
+        };
+      });
+      hwChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'axis',
+          order: 'valueDesc',
+          backgroundColor: 'rgba(15, 23, 42, 0.95)',
+          borderColor: '#334155',
+          textStyle: { color: '#e2e8f0', fontSize: 12 },
+          valueFormatter: (v) => v == null ? '-' : (Y_AXIS_MODE === 'roi' ? `${Number(v).toFixed(2)}%` : fmtMoney(v)),
+        },
+        legend: { type: 'scroll', top: 4, textStyle: { color: '#cbd5e1', fontSize: 11 } },
+        grid: { left: 68, right: 175, top: 44, bottom: 52 },
+        dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', height: 22, bottom: 6 }],
+        xAxis: { type: 'category', data: commonDates, axisLabel: { color: '#94a3b8', fontSize: 11 } },
+        yAxis: {
+          type: 'value', scale: true, splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: { color: '#94a3b8', fontSize: 11, formatter: (v) => Y_AXIS_MODE === 'roi' ? `${v}%` : `${(v/10000).toFixed(0)}萬` },
+        },
+        series,
+      }, true);
+    } else {
+      const { refRounds, alignedByStrat } = validateAndAlignRollingRounds(hwList, CURRENT_MODE);
+      const xLabels = refRounds.map(r => `${r.round_id}\n${r.start.slice(2)}~${r.end.slice(2)}`);
+      const series = hwList.map(s => {
+        const isBench = BENCHMARK_IDS.has(s.id);
+        return {
+          name: s.name,
+          type: isBench ? 'line' : 'bar',
+          barMaxWidth: 14,
+          lineStyle: isBench ? { width: 2.2, type: s.id === 'twii' ? 'dashed' : 'dotted' } : undefined,
+          itemStyle: { color: s.color, opacity: s._hwRole === 'orig' ? 0.5 : 1.0 },
+          data: refRounds.map(ref => {
+            const rr = alignedByStrat[s.id][`${ref.round_id}|${ref.start}|${ref.end}`];
+            if (!rr) return null;
+            return Y_AXIS_MODE === 'roi' ? rr.roi_on_cost_pct : rr.final_equity;
+          }),
+        };
+      });
+      hwChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'axis', order: 'valueDesc',
+          backgroundColor: 'rgba(15, 23, 42, 0.95)', borderColor: '#334155', textStyle: { color: '#e2e8f0', fontSize: 12 },
+          valueFormatter: (v) => v == null ? '缺資料' : (Y_AXIS_MODE === 'roi' ? `${Number(v).toFixed(2)}%` : fmtMoney(v)),
+        },
+        legend: { type: 'scroll', top: 4, textStyle: { color: '#cbd5e1', fontSize: 11 } },
+        grid: { left: 68, right: 24, top: 44, bottom: 62 },
+        xAxis: { type: 'category', data: xLabels, axisLabel: { color: '#94a3b8', fontSize: 10, interval: 0 } },
+        yAxis: {
+          type: 'value', scale: true, splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: { color: '#94a3b8', fontSize: 11, formatter: (v) => Y_AXIS_MODE === 'roi' ? `${v}%` : `${(v/10000).toFixed(0)}萬` },
+        },
+        series,
+      }, true);
+    }
+    hwChart.resize();
+  }
+
+  // 顯示被移除與保留標的明細卡片
+  const cardsWrap = document.getElementById('hw-symbols-cards');
+  const hwOnly = hwList.filter(s => s._hwRole === 'hw');
+  cardsWrap.innerHTML = hwOnly.map(s => {
+    const remTags = s.removed_symbols.map(x => `<span class="inline-block px-2 py-0.5 rounded bg-rose-950/70 border border-rose-800/70 text-rose-200 text-[11px]">${x.sym} ${x.name} (虧${x.loss_rate_pct}%｜${x.wins}勝${x.losses}敗)</span>`).join(' ');
+    const keepTags = s.kept_symbols.slice(0, 18).map(x => `<span class="inline-block px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/60 text-emerald-200 text-[11px]">${x.sym} ${x.name} (勝${x.win_rate_pct}%｜${x.wins}勝${x.losses}敗)</span>`).join(' ');
+    const moreKeep = s.kept_symbols.length > 18 ? `<span class="text-[11px] text-slate-400">...共 ${s.kept_symbols.length} 檔</span>` : '';
+    return `
+      <div class="card p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-sm text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span>${s.name}
+          </div>
+          <div class="text-xs text-slate-400">移除 <span class="text-rose-400 font-bold">${s.removed_count}</span> 檔 ｜ 保留 <span class="text-emerald-400 font-bold">${s.kept_count}</span> 檔</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-rose-300 font-semibold mb-1">❌ 已移除（虧損率 &gt; 50%）：</div>
+          <div class="flex flex-wrap gap-1">${remTags || '<span class="text-xs text-slate-500">無移除標的</span>'}</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-emerald-300 font-semibold mb-1">✅ 保留高勝率標的（勝率 &ge; 50%）：</div>
+          <div class="flex flex-wrap gap-1 items-center">${keepTags || '<span class="text-xs text-slate-500">無</span>'} ${moreKeep}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 window.addEventListener('resize', () => {
   if (ovChart) ovChart.resize();
   if (bigChart) bigChart.resize();
+  if (hwChart) hwChart.resize();
 });
 
 init();
