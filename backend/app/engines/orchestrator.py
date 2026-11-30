@@ -1,0 +1,410 @@
+"""
+自動操盤戰略研究 — 統一回測主控與快取引擎
+負責：
+1. 一次性載入真實市場資料並預計算各網站選股訊號 (盤後零股 / 美台政商 / 台股多策略 Top1~3 / 台股積極成長)
+2. 產出 5 大檢視模式 (5年 / 3年 / 1年 / 每6個月重開 / 每3個月重開) 完整數據
+3. 支援「新增條件模擬線」即時重算並回傳獨立比較曲線
+"""
+import hashlib
+import json
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+import pandas as pd
+
+from app.config import (
+    ANTIGRAVITY_DIR,
+    BACKTEST_END,
+    BACKTEST_START,
+    INITIAL_CAPITAL,
+    RESULTS_DIR,
+    US_TW_UNIVERSE,
+    WEEKLY_INJECTION,
+)
+from app.data_loader import load_unified_market_data
+from app.engines.dca_strategies import (
+    build_odd_lot_signals,
+    sim_active_growth_dca,
+    sim_benchmark_dca,
+    sim_multi_strategy_dca,
+    sim_odd_lot_dca,
+    sim_us_tw_swing_dca,
+)
+from app.metrics import add_months, build_rolling_windows
+
+BASELINE_SPECS = [
+    {"id": "twii", "name": "股市大盤 (^TWII)", "group": "大盤基準", "color": "#94a3b8"},
+    {"id": "0050", "name": "元大台灣50 (0050含息)", "group": "大盤基準", "color": "#ffffff"},
+    {"id": "odd_lot", "name": "盤後零股", "group": "自有網站", "color": "#facc15"},
+    {"id": "us_tw_swing", "name": "美台政商波段 (原版)", "group": "自有網站", "color": "#38bdf8"},
+    {"id": "multi_top1", "name": "台股多策略 Top1 (S6_O2)", "group": "多策略排名", "color": "#ef4444"},
+    {"id": "multi_top2", "name": "台股多策略 Top2 (S1_O1)", "group": "多策略排名", "color": "#a855f7"},
+    {"id": "multi_top3", "name": "台股多策略 Top3 (S2_O3)", "group": "多策略排名", "color": "#fb923c"},
+    {"id": "active_growth", "name": "台股積極成長 (雙引擎)", "group": "自有網站", "color": "#22c55e"},
+]
+
+
+class UnifiedResearchEngine:
+    def __init__(self):
+        self._ready = False
+        self.dates_5y: List[str] = []
+        self.dates_3y: List[str] = []
+        self.dates_1y: List[str] = []
+        self.rolling_6m_windows: List[Dict[str, Any]] = []
+        self.rolling_3m_windows: List[Dict[str, Any]] = []
+        self.price_lookup: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        self.div_map: Dict[Tuple[str, str], float] = {}
+        self.split_map: Dict[Tuple[str, str], float] = {}
+        self.etf_set: Set[str] = set()
+        self.market_map: Dict[str, str] = {}
+        self.odd_data: Dict[str, Any] = {}
+        self.multi_signals: Dict[str, Dict[str, List[Tuple[str, float, str]]]] = {}
+        self.regime_by_date: Dict[str, Tuple[str, bool]] = {}
+        self.active_bear_map: Dict[str, bool] = {}
+        self.active_rank_map: Dict[str, List[str]] = {}
+        self.extra_meta: Dict[str, Any] = {}
+
+    def initialize(self) -> None:
+        if self._ready:
+            return
+        t0 = time.time()
+        data = load_unified_market_data()
+        instruments = data["instruments"]
+        prices_raw = data["prices"]
+        events_df = data["events"]
+        fin_df = data["financials"]
+        inst_df = data["inst_flows"]
+        val_df = data["valuation"]
+        self.extra_meta = data["extra_meta"]
+
+        self.etf_set = set(instruments[instruments["is_etf"]]["symbol"].tolist())
+        self.market_map = dict(zip(instruments["symbol"], instruments["market"]))
+
+        # 載入 tw-backtest-platform 指標與訊號模組 (避免與本專案 app.config 衝突)
+        import importlib.util
+        import app.config as local_cfg
+
+        bt_backend = Path(ANTIGRAVITY_DIR) / "tw-backtest-platform" / "backend"
+        spec_cfg = importlib.util.spec_from_file_location("bt_config", str(bt_backend / "app" / "config.py"))
+        bt_cfg = importlib.util.module_from_spec(spec_cfg)
+        spec_cfg.loader.exec_module(bt_cfg)
+        local_cfg.StrategyParams = bt_cfg.StrategyParams
+
+        spec_ind = importlib.util.spec_from_file_location("bt_indicators", str(bt_backend / "app" / "engines" / "indicators.py"))
+        bt_ind = importlib.util.module_from_spec(spec_ind)
+        spec_ind.loader.exec_module(bt_ind)
+
+        spec_sel = importlib.util.spec_from_file_location("bt_selection", str(bt_backend / "app" / "engines" / "selection.py"))
+        bt_sel = importlib.util.module_from_spec(spec_sel)
+        spec_sel.loader.exec_module(bt_sel)
+
+        StrategyParams = bt_cfg.StrategyParams
+        compute_market_regime = bt_ind.compute_market_regime
+        compute_symbol_indicators = bt_ind.compute_symbol_indicators
+        build_selection_signals = bt_sel.build_selection_signals
+
+        if "adj_open" not in prices_raw.columns:
+            ratio = prices_raw["adj_close"].astype(float) / prices_raw["close"].replace(0, 1).astype(float)
+            prices_raw["adj_open"] = prices_raw["open"].astype(float) * ratio
+            prices_raw["adj_high"] = prices_raw["high"].astype(float) * ratio
+            prices_raw["adj_low"] = prices_raw["low"].astype(float) * ratio
+        else:
+            mask_na = prices_raw["adj_open"].isna()
+            if mask_na.any():
+                ratio = prices_raw.loc[mask_na, "adj_close"].astype(float) / prices_raw.loc[mask_na, "close"].replace(0, 1).astype(float)
+                prices_raw.loc[mask_na, "adj_open"] = prices_raw.loc[mask_na, "open"].astype(float) * ratio
+                prices_raw.loc[mask_na, "adj_high"] = prices_raw.loc[mask_na, "high"].astype(float) * ratio
+                prices_raw.loc[mask_na, "adj_low"] = prices_raw.loc[mask_na, "low"].astype(float) * ratio
+
+        s_params = StrategyParams()
+        ind_frames = []
+        for _, grp in prices_raw.groupby("symbol"):
+            d = compute_symbol_indicators(grp, s_params)
+            d["prev_close"] = d["adj_close"].shift(1)
+            d["prev_ma20"] = d["ma20"].shift(1)
+            d["vol_ma5"] = d["volume"].rolling(5, min_periods=1).mean()
+            ind_frames.append(d)
+        prices_ind = pd.concat(ind_frames, ignore_index=True)
+
+        twii_df = prices_ind[prices_ind["symbol"] == "^TWII"]
+        regime_df = compute_market_regime(twii_df, s_params)
+        self.regime_by_date = {
+            r["date"]: (r["regime"], bool(r["is_high_vol"]))
+            for _, r in regime_df.iterrows()
+        }
+
+        bt_prices = prices_ind[(prices_ind["date"] >= BACKTEST_START) & (prices_ind["date"] <= BACKTEST_END)].copy()
+        all_dates = sorted(bt_prices[bt_prices["symbol"] == "^TWII"]["date"].unique().tolist())
+        self.dates_5y = all_dates
+        end_dt = all_dates[-1]
+        start_3y = add_months(end_dt, -36)
+        start_1y = add_months(end_dt, -12)
+        self.dates_3y = [d for d in all_dates if d >= start_3y]
+        self.dates_1y = [d for d in all_dates if d >= start_1y]
+        self.rolling_6m_windows = build_rolling_windows(all_dates, 6)
+        self.rolling_3m_windows = build_rolling_windows(all_dates, 3)
+
+        # 建立 S6, S1, S2 訊號並轉成 sel_by_date
+        all_sigs = build_selection_signals(bt_prices, instruments, fin_df, inst_df, s_params, daily_val=val_df)
+        self.multi_signals = {}
+        for k in ("S6", "S1", "S2"):
+            sig_df = all_sigs.get(k, pd.DataFrame())
+            sel_by_date: Dict[str, List[Tuple[str, float, str]]] = {}
+            if not sig_df.empty:
+                sig_sorted = sig_df.sort_values(["date", "score"], ascending=[True, False])
+                for dt, grp in sig_sorted.groupby("date"):
+                    sel_by_date[dt] = list(zip(grp["symbol"], grp["score"], grp["reason"]))
+            self.multi_signals[k] = sel_by_date
+
+        # 合併投信連賣天數供 O3 使用
+        if not inst_df.empty:
+            fl = inst_df.sort_values(["symbol", "date"]).copy()
+            fl["trust_neg"] = (fl["trust_net_shares"] < 0).astype(int)
+            fl["trust_consec_sell"] = fl.groupby("symbol")["trust_neg"].transform(
+                lambda s: s.groupby((s != s.shift()).cumsum()).cumsum() * s
+            )
+            fl["trust_pos"] = (fl["trust_net_shares"] > 0).astype(int)
+            fl["trust_consec_buy"] = fl.groupby("symbol")["trust_pos"].transform(
+                lambda s: s.groupby((s != s.shift()).cumsum()).cumsum() * s
+            )
+            bt_prices = bt_prices.merge(
+                fl[["symbol", "date", "trust_consec_buy", "trust_consec_sell"]],
+                on=["symbol", "date"],
+                how="left",
+            )
+        else:
+            bt_prices["trust_consec_buy"] = 0
+            bt_prices["trust_consec_sell"] = 0
+        bt_prices["trust_consec_buy"] = bt_prices["trust_consec_buy"].fillna(0)
+        bt_prices["trust_consec_sell"] = bt_prices["trust_consec_sell"].fillna(0)
+
+        for row in bt_prices.itertuples(index=False):
+            self.price_lookup[(row.date, row.symbol)] = {
+                "raw_open": float(row.open),
+                "raw_close": float(row.close),
+                "adj_close": float(row.adj_close),
+                "volume": float(row.volume),
+                "prev_close": float(row.prev_close) if pd.notna(row.prev_close) else float(row.adj_close),
+                "ma20": float(row.ma20) if pd.notna(row.ma20) else 0.0,
+                "prev_ma20": float(row.prev_ma20) if pd.notna(row.prev_ma20) else 0.0,
+                "ma60": float(row.ma60) if pd.notna(row.ma60) else 0.0,
+                "vol_ma5": float(row.vol_ma5) if pd.notna(row.vol_ma5) else 0.0,
+                "vol_ratio": float(row.vol_ratio) if pd.notna(row.vol_ratio) else 0.0,
+                "bias20": float(row.bias20) if pd.notna(row.bias20) else 0.0,
+                "is_limit_up": bool(getattr(row, "is_limit_up", False)),
+                "is_limit_down": bool(getattr(row, "is_limit_down", False)),
+                "trust_consec_buy": int(row.trust_consec_buy),
+                "trust_consec_sell": int(row.trust_consec_sell),
+            }
+
+        if not events_df.empty:
+            for row in events_df.itertuples(index=False):
+                # Parquet corporate_events 格式: event_date, event_type, value, symbol
+                ev_type = getattr(row, "event_type", None)
+                if ev_type == "CASH_DIVIDEND":
+                    val = float(getattr(row, "value", 0.0) or 0.0)
+                    if val > 0:
+                        k = (str(row.event_date), str(row.symbol))
+                        self.div_map[k] = self.div_map.get(k, 0.0) + val
+                elif ev_type == "SPLIT":
+                    val = float(getattr(row, "value", 1.0) or 1.0)
+                    if val > 0 and val != 1.0:
+                        self.split_map[(str(row.event_date), str(row.symbol))] = val
+                else:
+                    # Yahoo extra 格式: date, cash_dividend, split_ratio, symbol
+                    cd = float(getattr(row, "cash_dividend", 0.0) or 0.0)
+                    sr = float(getattr(row, "split_ratio", 1.0) or 1.0)
+                    dt_v = getattr(row, "date", None)
+                    if dt_v and cd > 0:
+                        k = (str(dt_v), str(row.symbol))
+                        self.div_map[k] = self.div_map.get(k, 0.0) + cd
+                    if dt_v and sr > 0 and sr != 1.0:
+                        self.split_map[(str(dt_v), str(row.symbol))] = sr
+
+        # 建立盤後零股訊號
+        self.odd_data = build_odd_lot_signals(prices_raw, instruments)
+
+        # 建立台股積極成長訊號 (大盤熊市濾網 + 每日動能排序)
+        twii_sorted = twii_df.sort_values("date").copy()
+        twii_sorted["ma120"] = twii_sorted["adj_close"].rolling(120, min_periods=60).mean()
+        self.active_bear_map = {
+            r["date"]: bool(r["adj_close"] < r["ma120"]) if pd.notna(r["ma120"]) else False
+            for _, r in twii_sorted.iterrows()
+        }
+        # 依積極成長條件：非ETF、站上20MA、量比>=1.1、20日動能排序前6名
+        non_etf_bt = bt_prices[~bt_prices["symbol"].isin(self.etf_set | {"^TWII"})].copy()
+        non_etf_bt["ret20"] = non_etf_bt.groupby("symbol")["adj_close"].pct_change(20)
+        cand_df = non_etf_bt[
+            (non_etf_bt["adj_close"] > non_etf_bt["ma20"])
+            & (non_etf_bt["ma20"] > non_etf_bt["ma60"])
+            & (non_etf_bt["vol_ratio"] >= 1.1)
+            & (non_etf_bt["bias20"] <= 0.15)
+        ].sort_values(["date", "ret20"], ascending=[True, False])
+        for dt, grp in cand_df.groupby("date"):
+            self.active_rank_map[dt] = grp["symbol"].head(6).tolist()
+
+        self._ready = True
+        print(f"[Engine] Initialized in {time.time() - t0:.2f}s (dates={len(all_dates)}, {all_dates[0]}~{all_dates[-1]})")
+
+    def run_single_strategy(
+        self,
+        strategy_id: str,
+        dates: List[str],
+        filter_cfg: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        self.initialize()
+        if strategy_id == "twii":
+            return sim_benchmark_dca(dates, self.price_lookup, self.div_map, "^TWII")
+        if strategy_id == "0050":
+            return sim_benchmark_dca(dates, self.price_lookup, self.div_map, "0050")
+        if strategy_id == "odd_lot":
+            return sim_odd_lot_dca(dates, self.odd_data, self.div_map, filter_cfg)
+        if strategy_id == "us_tw_swing":
+            return sim_us_tw_swing_dca(dates, self.price_lookup, self.div_map, self.split_map, filter_cfg)
+        if strategy_id == "multi_top1":
+            return sim_multi_strategy_dca(
+                dates, "S6", "O2", self.price_lookup, self.multi_signals["S6"],
+                self.regime_by_date, self.div_map, self.etf_set, self.market_map, filter_cfg
+            )
+        if strategy_id == "multi_top2":
+            return sim_multi_strategy_dca(
+                dates, "S1", "O1", self.price_lookup, self.multi_signals["S1"],
+                self.regime_by_date, self.div_map, self.etf_set, self.market_map, filter_cfg
+            )
+        if strategy_id == "multi_top3":
+            return sim_multi_strategy_dca(
+                dates, "S2", "O3", self.price_lookup, self.multi_signals["S2"],
+                self.regime_by_date, self.div_map, self.etf_set, self.market_map, filter_cfg
+            )
+        if strategy_id == "active_growth":
+            return sim_active_growth_dca(
+                dates, self.price_lookup, self.div_map, self.active_bear_map,
+                self.active_rank_map, self.market_map, filter_cfg, etf_ratio=0.5
+            )
+        raise ValueError(f"Unknown strategy_id: {strategy_id}")
+
+    def run_all_modes_for_strategy(
+        self,
+        strategy_id: str,
+        filter_cfg: Optional[Dict[str, Any]] = None,
+        twii_refs: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        self.initialize()
+        res_5y = self.run_single_strategy(strategy_id, self.dates_5y, filter_cfg)
+        res_3y = self.run_single_strategy(strategy_id, self.dates_3y, filter_cfg)
+        res_1y = self.run_single_strategy(strategy_id, self.dates_1y, filter_cfg)
+
+        r6_rounds = []
+        for idx, w in enumerate(self.rolling_6m_windows):
+            r = self.run_single_strategy(strategy_id, w["dates"], filter_cfg)
+            m = r["metrics"]
+            bm_roi = twii_refs["rolling_6m"][idx]["roi_on_cost_pct"] if twii_refs else m["roi_on_cost_pct"]
+            r6_rounds.append({
+                "round_id": w["round_id"],
+                "label": w["label"],
+                "start": w["start"],
+                "end": w["end"],
+                **m,
+                "beat_twii": m["roi_on_cost_pct"] > bm_roi,
+            })
+
+        r3_rounds = []
+        for idx, w in enumerate(self.rolling_3m_windows):
+            r = self.run_single_strategy(strategy_id, w["dates"], filter_cfg)
+            m = r["metrics"]
+            bm_roi = twii_refs["rolling_3m"][idx]["roi_on_cost_pct"] if twii_refs else m["roi_on_cost_pct"]
+            r3_rounds.append({
+                "round_id": w["round_id"],
+                "label": w["label"],
+                "start": w["start"],
+                "end": w["end"],
+                **m,
+                "beat_twii": m["roi_on_cost_pct"] > bm_roi,
+            })
+
+        def _summarize_rounds(rounds: List[Dict[str, Any]]) -> Dict[str, Any]:
+            if not rounds:
+                return {"avg_roi_pct": 0.0, "win_rate_pct": 0.0, "best_roi_pct": 0.0, "worst_roi_pct": 0.0, "avg_mdd_pct": 0.0}
+            rois = [x["roi_on_cost_pct"] for x in rounds]
+            mdds = [x["mdd_pct"] for x in rounds]
+            beats = sum(1 for x in rounds if x["beat_twii"])
+            return {
+                "rounds_count": len(rounds),
+                "avg_roi_pct": round(sum(rois) / len(rois), 2),
+                "positive_rate_pct": round(sum(1 for r in rois if r > 0) / len(rois) * 100.0, 1),
+                "beat_twii_rate_pct": round(beats / len(rounds) * 100.0, 1),
+                "best_roi_pct": round(max(rois), 2),
+                "worst_roi_pct": round(min(rois), 2),
+                "avg_mdd_pct": round(sum(mdds) / len(mdds), 2),
+            }
+
+        return {
+            "5y": res_5y,
+            "3y": res_3y,
+            "1y": res_1y,
+            "rolling_6m": {"summary": _summarize_rounds(r6_rounds), "rounds": r6_rounds},
+            "rolling_3m": {"summary": _summarize_rounds(r3_rounds), "rounds": r3_rounds},
+        }
+
+    def generate_all_baselines(self) -> Dict[str, Any]:
+        self.initialize()
+        t0 = time.time()
+        # 先跑大盤作為各輪勝率比對基準
+        twii_full = self.run_all_modes_for_strategy("twii", None, None)
+        twii_refs = {
+            "rolling_6m": twii_full["rolling_6m"]["rounds"],
+            "rolling_3m": twii_full["rolling_3m"]["rounds"],
+        }
+
+        strategies_out: Dict[str, Any] = {}
+        for spec in BASELINE_SPECS:
+            sid = spec["id"]
+            if sid == "twii":
+                data = twii_full
+            else:
+                data = self.run_all_modes_for_strategy(sid, None, twii_refs)
+            strategies_out[sid] = {
+                **spec,
+                "modes": data,
+            }
+
+        payload = {
+            "project": "自動操盤戰略研究",
+            "generated_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
+            "elapsed_sec": round(time.time() - t0, 2),
+            "capital_rule": {
+                "initial_capital": INITIAL_CAPITAL,
+                "weekly_injection": WEEKLY_INJECTION,
+            },
+            "windows": {
+                "5y": {"start": self.dates_5y[0], "end": self.dates_5y[-1], "days": len(self.dates_5y)},
+                "3y": {"start": self.dates_3y[0], "end": self.dates_3y[-1], "days": len(self.dates_3y)},
+                "1y": {"start": self.dates_1y[0], "end": self.dates_1y[-1], "days": len(self.dates_1y)},
+                "rolling_6m_count": len(self.rolling_6m_windows),
+                "rolling_3m_count": len(self.rolling_3m_windows),
+            },
+            "us_tw_universe": US_TW_UNIVERSE,
+            "strategies": strategies_out,
+        }
+
+        out_path = RESULTS_DIR / "unified_results.json"
+        raw_json = json.dumps(payload, ensure_ascii=False)
+        with open(out_path, "w", encoding="utf-8") as f:
+            f.write(raw_json)
+
+        manifest = {
+            "generated_at": payload["generated_at"],
+            "result_sha256": hashlib.sha256(raw_json.encode("utf-8")).hexdigest(),
+            "parquet_source": str(ANTIGRAVITY_DIR / "tw-active-growth-platform" / "backend" / "data_store" / "parquet"),
+            "yahoo_extra": self.extra_meta,
+        }
+        with open(RESULTS_DIR / "source_manifest.json", "w", encoding="utf-8") as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+        return payload
+
+
+ENGINE = UnifiedResearchEngine()

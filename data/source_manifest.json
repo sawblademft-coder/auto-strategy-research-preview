@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-11-30T14:19:33+08:00",
+  "result_sha256": "0fb4aa98058c469858c869d419eecdf6ea451a6dfd2eef93caa4f745e64f2ada",
+  "parquet_source": "C:\\Users\\USER\\Desktop\\Antigravity\\tw-active-growth-platform\\backend\\data_store\\parquet",
+  "yahoo_extra": {
+    "00631L": {
+      "yahoo_ticker": "00631L.TW",
+      "sha256": "bb51a23c5dc527b9ada7ec988227f1de6f31bb8eab620349cfd76e091334bab6",
+      "bars": 1700
+    },
+    "1760": {
+      "yahoo_ticker": "1760.TW",
+      "sha256": "5aac72b70363c988facfe18769d30d292dc615b8042f676273477cfe9fe3759c",
+      "bars": 1699
+    },
+    "4743": {
+      "yahoo_ticker": "4743.TWO",
+      "sha256": "576de65f4b191b9fe91c9fd2fc884ba03c7dd91444c17e04f70edd2bd4016082",
+      "bars": 1699
+    },
+    "6269": {
+      "yahoo_ticker": "6269.TW",
+      "sha256": "62f7e172f783dcae93dc265ffa5baaf739b42ae077e6588dba0f5d18e6998eec",
+      "bars": 1699
+    },
+    "2634": {
+      "yahoo_ticker": "2634.TW",
+      "sha256": "cf44c6bf975b63cc313b66f0e8f67f2ff1cb167de9f4b28ce1fd54c25a1661b4",
+      "bars": 1699
+    },
+    "6829": {
+      "yahoo_ticker": "6829.TWO",
+      "sha256": "201e2843b3ad0bdc25e23f9dead25aaa560328f69f0a7f9c6ce6dfaed86e5110",
+      "bars": 1255
+    },
+    "8033": {
+      "yahoo_ticker": "8033.TW",
+      "sha256": "557393aba2ab7bb6547112ebfd8b35be9899e4ef83cafedfa04196bb1d34b333",
+      "bars": 1699
+    }
+  }
+}

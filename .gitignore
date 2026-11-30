@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+*.log
+backend/data_store/yahoo_extra.json
+backend/data_store/results/
