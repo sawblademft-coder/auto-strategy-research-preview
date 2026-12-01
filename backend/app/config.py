@@ -29,8 +29,8 @@ TAX_STOCK = 0.003
 TAX_ETF = 0.001
 SLIPPAGE_RATE = 0.001
 
-# 5 年統一回測區間
-BACKTEST_START = "2021-11-30"
+# 10 年統一回測區間
+BACKTEST_START = "2016-11-30"
 BACKTEST_END = "2026-11-30"
 
 # 美台政商波段 14 檔供應鏈定義 (與原網站完全一致)

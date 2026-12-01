@@ -131,54 +131,15 @@ def ensure_extra_yahoo_cache(force: bool = False) -> Dict[str, Any]:
 
 
 def load_unified_market_data() -> Dict[str, Any]:
-    """載入完整真實市場資料 (Parquet 160檔 + Yahoo 補齊 7 檔)"""
-    instruments = pd.read_parquet(ACTIVE_PARQUET_DIR / "instruments.parquet")
-    prices_df = pd.read_parquet(ACTIVE_PARQUET_DIR / "daily_prices.parquet")
-    events_df = pd.read_parquet(ACTIVE_PARQUET_DIR / "corporate_events.parquet")
-    fin_df = pd.read_parquet(ACTIVE_PARQUET_DIR / "financial_reports.parquet")
-    inst_df = pd.read_parquet(ACTIVE_PARQUET_DIR / "institutional_flows.parquet")
-    val_path = ACTIVE_PARQUET_DIR / "daily_valuation.parquet"
+    """載入完整真實 10 年期市場資料 (parquet_10y)"""
+    p_dir = DATA_STORE_DIR / "parquet_10y"
+    instruments = pd.read_parquet(p_dir / "instruments.parquet")
+    prices_df = pd.read_parquet(p_dir / "daily_prices.parquet")
+    events_df = pd.read_parquet(p_dir / "corporate_events.parquet")
+    fin_df = pd.read_parquet(p_dir / "financial_reports.parquet")
+    inst_df = pd.read_parquet(p_dir / "institutional_flows.parquet")
+    val_path = p_dir / "daily_valuation.parquet"
     val_df = pd.read_parquet(val_path) if val_path.exists() else pd.DataFrame()
-
-    extra = ensure_extra_yahoo_cache(force=False)
-    extra_rows = []
-    extra_events = []
-    extra_inst = []
-    for sym, info in extra["symbols"].items():
-        if sym in set(prices_df["symbol"].unique()):
-            continue
-        extra_inst.append({
-            "symbol": sym,
-            "name": info["name"],
-            "market": info["market"],
-            "is_etf": info["is_etf"],
-        })
-        for b in info["bars"]:
-            extra_rows.append({
-                "date": b["date"],
-                "symbol": sym,
-                "open": b["open"],
-                "high": b["high"],
-                "low": b["low"],
-                "close": b["close"],
-                "adj_close": b["adj_close"],
-                "volume": b["volume"],
-            })
-            if b["cash_dividend"] > 0 or b["split_ratio"] != 1.0:
-                extra_events.append({
-                    "date": b["date"],
-                    "symbol": sym,
-                    "cash_dividend": b["cash_dividend"],
-                    "split_ratio": b["split_ratio"],
-                })
-
-    if extra_rows:
-        prices_df = pd.concat([prices_df, pd.DataFrame(extra_rows)], ignore_index=True)
-    if extra_events:
-        events_df = pd.concat([events_df, pd.DataFrame(extra_events)], ignore_index=True)
-    if extra_inst:
-        instruments = pd.concat([instruments, pd.DataFrame(extra_inst)], ignore_index=True)
-
     return {
         "instruments": instruments,
         "prices": prices_df,
@@ -186,8 +147,5 @@ def load_unified_market_data() -> Dict[str, Any]:
         "financials": fin_df,
         "inst_flows": inst_df,
         "valuation": val_df,
-        "extra_meta": {
-            sym: {"yahoo_ticker": info["yahoo_ticker"], "sha256": info["sha256"], "bars": len(info["bars"])}
-            for sym, info in extra["symbols"].items()
-        },
+        "extra_meta": {"source": "parquet_10y (Yahoo 12Y + FinMind 2015-2026)"},
     }

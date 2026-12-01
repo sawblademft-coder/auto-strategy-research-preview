@@ -50,6 +50,7 @@ BASELINE_SPECS = [
 class UnifiedResearchEngine:
     def __init__(self):
         self._ready = False
+        self.dates_10y: List[str] = []
         self.dates_5y: List[str] = []
         self.dates_3y: List[str] = []
         self.dates_1y: List[str] = []
@@ -142,10 +143,12 @@ class UnifiedResearchEngine:
 
         bt_prices = prices_ind[(prices_ind["date"] >= BACKTEST_START) & (prices_ind["date"] <= BACKTEST_END)].copy()
         all_dates = sorted(bt_prices[bt_prices["symbol"] == "^TWII"]["date"].unique().tolist())
-        self.dates_5y = all_dates
+        self.dates_10y = all_dates
         end_dt = all_dates[-1]
+        start_5y = add_months(end_dt, -60)
         start_3y = add_months(end_dt, -36)
         start_1y = add_months(end_dt, -12)
+        self.dates_5y = [d for d in all_dates if d >= start_5y]
         self.dates_3y = [d for d in all_dates if d >= start_3y]
         self.dates_1y = [d for d in all_dates if d >= start_1y]
         self.rolling_6m_windows = build_rolling_windows(all_dates, 6)
@@ -308,6 +311,7 @@ class UnifiedResearchEngine:
         twii_refs: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         self.initialize()
+        res_10y = self.run_single_strategy(strategy_id, self.dates_10y, filter_cfg)
         res_5y = self.run_single_strategy(strategy_id, self.dates_5y, filter_cfg)
         res_3y = self.run_single_strategy(strategy_id, self.dates_3y, filter_cfg)
         res_1y = self.run_single_strategy(strategy_id, self.dates_1y, filter_cfg)
@@ -352,6 +356,7 @@ class UnifiedResearchEngine:
             }
 
         return {
+            "10y": res_10y,
             "5y": res_5y,
             "3y": res_3y,
             "1y": res_1y,
@@ -420,7 +425,7 @@ class UnifiedResearchEngine:
             excl_syms = [x["sym"] for x in removed]
             hw_modes = self.run_all_modes_for_strategy(base_id, {"exclude_symbols": excl_syms}, twii_refs)
             # 清理暫存 symbol_stats 避免 JSON 膨脹
-            for m_key in ("5y", "3y", "1y"):
+            for m_key in ("10y", "5y", "3y", "1y"):
                 hw_modes[m_key].pop("symbol_stats", None)
             high_win_variants[hspec["id"]] = {
                 **hspec,
@@ -433,7 +438,7 @@ class UnifiedResearchEngine:
             }
 
         for sid in strategies_out:
-            for m_key in ("5y", "3y", "1y"):
+            for m_key in ("10y", "5y", "3y", "1y"):
                 strategies_out[sid]["modes"][m_key].pop("symbol_stats", None)
 
         # 區段趨勢與第1/2名統計 (參與對象：0050 / 盤後零股 / 多策略 Top1~3)
@@ -524,6 +529,7 @@ class UnifiedResearchEngine:
                 "weekly_injection": WEEKLY_INJECTION,
             },
             "windows": {
+                "10y": {"start": self.dates_10y[0], "end": self.dates_10y[-1], "days": len(self.dates_10y)},
                 "5y": {"start": self.dates_5y[0], "end": self.dates_5y[-1], "days": len(self.dates_5y)},
                 "3y": {"start": self.dates_3y[0], "end": self.dates_3y[-1], "days": len(self.dates_3y)},
                 "1y": {"start": self.dates_1y[0], "end": self.dates_1y[-1], "days": len(self.dates_1y)},

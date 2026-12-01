@@ -28,7 +28,7 @@ def test_unified_results_alignment_and_integrity() -> None:
     for sid in expected_ids:
         assert sid in strats, f"缺少策略: {sid}"
 
-    for mode in ("5y", "3y", "1y"):
+    for mode in ("10y", "5y", "3y", "1y"):
         contribs = set()
         ref_dates = None
         for sid in expected_ids:
@@ -50,7 +50,7 @@ def test_unified_results_alignment_and_integrity() -> None:
                 assert dates == ref_dates, f"{sid} {mode} 日期軸與基準不一致"
         assert len(contribs) == 1, f"{mode} 各策略總投入本金不一致: {contribs}"
 
-    for rmode, min_rounds in (("rolling_6m", 9), ("rolling_3m", 18), ("rolling_1m", 55)):
+    for rmode, min_rounds in (("rolling_6m", 19), ("rolling_3m", 38), ("rolling_1m", 115)):
         ref_keys = None
         for sid in expected_ids:
             rounds = strats[sid]["modes"][rmode]["rounds"]
@@ -80,7 +80,7 @@ def test_unified_results_alignment_and_integrity() -> None:
             assert rs["loss_rate_pct"] > 50.0, f"{hid} 移除標的 {rs['sym']} 虧損率未超過 50%: {rs['loss_rate_pct']}"
         for ks in h["kept_symbols"]:
             assert ks["loss_rate_pct"] <= 50.0, f"{hid} 保留標的 {ks['sym']} 虧損率超過 50%: {ks['loss_rate_pct']}"
-        for mode in ("5y", "3y", "1y"):
+        for mode in ("10y", "5y", "3y", "1y"):
             m = h["modes"][mode]["metrics"]
             assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
             dates = [p["date"] for p in h["modes"][mode]["curve"]]

@@ -414,6 +414,7 @@ def sim_multi_strategy_dca(
     etf_set: Set[str],
     market_map: Dict[str, str],
     filter_cfg: Optional[Dict[str, Any]] = None,
+    bear_filter: bool = False,
 ) -> Dict[str, Any]:
     week_first = get_week_first_set(dates)
     cash = INITIAL_CAPITAL
@@ -467,7 +468,7 @@ def sim_multi_strategy_dca(
                 pos["pending_exit"] = ""
                 pos["stop"] = max(pos["stop"], pos["entry_px"] * 1.005)
 
-        allow_entry = not (op_id == "O1" and regime == "BEAR")
+        allow_entry = not ((op_id == "O1" or bear_filter) and regime == "BEAR")
         if allow_entry and len(positions) < max_holdings and pending_buys:
             for sym in pending_buys:
                 if len(positions) >= max_holdings:

@@ -60,6 +60,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-slate-400 mr-1">回測模式：</span>
+            <button onclick="setMode('10y')" id="mode-10y" class="mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">十年</button>
             <button onclick="setMode('5y')" id="mode-5y" class="mode-btn active px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">五年</button>
             <button onclick="setMode('3y')" id="mode-3y" class="mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">三年</button>
             <button onclick="setMode('1y')" id="mode-1y" class="mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700">一年</button>
@@ -155,6 +156,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs text-slate-400">模式：</span>
+            <button onclick="setMode('10y')" id="bc-mode-10y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">十年</button>
             <button onclick="setMode('5y')" id="bc-mode-5y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold">五年</button>
             <button onclick="setMode('3y')" id="bc-mode-3y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三年</button>
             <button onclick="setMode('1y')" id="bc-mode-1y" class="bc-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
@@ -192,6 +194,7 @@
       <div class="card p-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs text-slate-400">模式：</span>
+          <button onclick="setMode('10y')" id="hw-mode-10y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">十年</button>
           <button onclick="setMode('5y')" id="hw-mode-5y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold">五年</button>
           <button onclick="setMode('3y')" id="hw-mode-3y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三年</button>
           <button onclick="setMode('1y')" id="hw-mode-1y" class="hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
@@ -235,9 +238,9 @@
       <div class="card p-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs text-slate-400">滾動區段週期：</span>
-          <button onclick="setTrendMode('rolling_1m')" id="tr-mode-rolling_1m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-sky-500 text-slate-950 font-bold">一個月滾動 (60輪)</button>
-          <button onclick="setTrendMode('rolling_3m')" id="tr-mode-rolling_3m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">三個月滾動 (20輪)</button>
-          <button onclick="setTrendMode('rolling_6m')" id="tr-mode-rolling_6m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">六個月滾動 (10輪)</button>
+          <button onclick="setTrendMode('rolling_1m')" id="tr-mode-rolling_1m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-sky-500 text-slate-950 font-bold">一個月滾動 (10年)</button>
+          <button onclick="setTrendMode('rolling_3m')" id="tr-mode-rolling_3m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">三個月滾動 (10年)</button>
+          <button onclick="setTrendMode('rolling_6m')" id="tr-mode-rolling_6m" class="tr-mode-btn px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300">六個月滾動 (10年)</button>
         </div>
         <div class="text-xs text-slate-400" id="tr-rule-desc">
           趨勢分類：多頭 (&gt;+2% / 3·6M &gt;+3%) ｜ 盤整 (-2%~+2% / ±3%) ｜ 空頭 (&lt;-2% / &lt;-3%) ｜ 排名對象：0050、盤後零股、多策略 Top1~3
@@ -270,6 +273,7 @@ const BENCHMARK_IDS = new Set(['twii', '0050']);
 const IS_LOCAL_BACKEND = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost');
 
 const MODE_DESCRIPTIONS = {
+  '10y': '計算方式：自十年前起算同一筆連續資金（初始 10 萬 ＋ 每週固定投入 5,000），持續持有與換股至最新交易日。',
   '5y': '計算方式：自五年前起算同一筆連續資金（初始 10 萬 ＋ 每週固定投入 5,000），持續持有與換股至最新交易日。',
   '3y': '計算方式：近三年連續模擬（初始 10 萬 ＋ 每週固定投入 5,000），不與五年前資金混算。',
   '1y': '計算方式：近一年連續模擬（初始 10 萬 ＋ 每週固定投入 5,000），檢視近期實戰表現。',
@@ -415,7 +419,7 @@ function setMode(mode) {
   const btn = document.getElementById('mode-' + mode);
   if (btn) btn.classList.add('active');
 
-  ['5y', '3y', '1y', 'rolling_6m', 'rolling_3m', 'rolling_1m'].forEach(m => {
+  ['10y', '5y', '3y', '1y', 'rolling_6m', 'rolling_3m', 'rolling_1m'].forEach(m => {
     const b = document.getElementById('bc-mode-' + m);
     if (b) {
       b.className = (m === mode)
@@ -936,7 +940,7 @@ function renderBigChart() {
     noticeEl.textContent = '目前顯示：每一個月獨立重開一輪之各輪比較圖（每輪重置初始 10 萬 ＋ 每週 5,000，非五年連續資產曲線）';
   } else {
     const w = DATA.windows[CURRENT_MODE];
-    noticeEl.textContent = `目前顯示：${CURRENT_MODE === '5y' ? '五年' : (CURRENT_MODE === '3y' ? '三年' : '一年')}連續資金模擬趨勢圖（${w.start} ~ ${w.end}）`;
+    noticeEl.textContent = `目前顯示：${CURRENT_MODE === '10y' ? '十年' : (CURRENT_MODE === '5y' ? '五年' : (CURRENT_MODE === '3y' ? '三年' : '一年'))}連續資金模擬趨勢圖（${w.start} ~ ${w.end}）`;
   }
   bigChart = renderChartInto('big-chart', bigChart, CURRENT_MODE);
 }
