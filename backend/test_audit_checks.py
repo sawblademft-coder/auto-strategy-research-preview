@@ -70,6 +70,14 @@ def test_unified_results_alignment_and_integrity() -> None:
         sum_cnt = s_tr["BULL"]["rounds_count"] + s_tr["SIDEWAYS"]["rounds_count"] + s_tr["BEAR"]["rounds_count"]
         assert sum_cnt == total_cnt and total_cnt > 0, f"{rmode} 趨勢分類輪數加總不符: {sum_cnt} vs {total_cnt}"
 
+    # 驗證趨勢冠軍輪動策略 (1M / 3M / 6M)
+    cr = data.get("champion_rotation", {})
+    for cid in ("champ_1m", "champ_3m", "champ_6m"):
+        assert cid in cr, f"缺少趨勢冠軍輪動策略: {cid}"
+        for mode in ("10y", "5y", "3y", "1y"):
+            m = cr[cid]["modes"][mode]["metrics"]
+            assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
+
     # 驗證高勝率篩選對照版 (移除賠率 > 50% 標的)
     hw_vars = data.get("high_win_variants", {})
     expected_hw = ["us_tw_swing_hw", "odd_lot_hw", "multi_top1_hw", "multi_top2_hw", "multi_top3_hw"]

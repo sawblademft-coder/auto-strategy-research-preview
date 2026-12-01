@@ -37,6 +37,7 @@
       <button onclick="switchTab('bigchart')" id="tab-bigchart" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">📈 超大趨勢圖</button>
       <button onclick="switchTab('highwin')" id="tab-highwin" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">🎯 高勝率篩選對照</button>
       <button onclick="switchTab('trendrank')" id="tab-trendrank" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">🏆 區段趨勢與冠亞軍統計</button>
+      <button onclick="switchTab('champrot')" id="tab-champrot" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">👑 趨勢冠軍輪動實測</button>
       <button onclick="refreshBaselines()" id="btn-refresh" class="hidden ml-1 px-3 py-1.5 rounded-lg text-xs border border-slate-700 text-slate-300 hover:bg-slate-800" title="重新執行本機 Python 回測">🔄 重跑基準</button>
     </div>
   </header>
@@ -266,6 +267,48 @@
       </div>
     </section>
 
+    <!-- ==================== TAB 5: 趨勢冠軍輪動實測 ==================== -->
+    <section id="view-champrot" class="hidden space-y-4">
+      <div class="p-3 rounded-lg bg-sky-950/40 border border-sky-700/60 text-sky-200 text-xs leading-relaxed">
+        <strong>👑 趨勢冠軍輪動策略（無未來函數實戰版）：</strong>每個切換週期（1M / 3M / 6M）的第一個交易日，依據<strong>前一日收盤已確認的大盤 (^TWII) 趨勢狀態</strong>（多頭 / 盤整 / 空頭），自動派駐該區段對應的單一冠軍策略上場操作，若趨勢切換則以開盤價結清舊持股並換倉。
+      </div>
+
+      <div class="card p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-400">模式：</span>
+          <button onclick="setMode('10y')" id="cr-mode-10y" class="cr-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">十年</button>
+          <button onclick="setMode('5y')" id="cr-mode-5y" class="cr-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold">五年</button>
+          <button onclick="setMode('3y')" id="cr-mode-3y" class="cr-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三年</button>
+          <button onclick="setMode('1y')" id="cr-mode-1y" class="cr-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一年</button>
+          <button onclick="setMode('rolling_6m')" id="cr-mode-rolling_6m" class="cr-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">六個月滾動</button>
+          <button onclick="setMode('rolling_3m')" id="cr-mode-rolling_3m" class="cr-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">三個月滾動</button>
+          <button onclick="setMode('rolling_1m')" id="cr-mode-rolling_1m" class="cr-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">一個月滾動</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="setYAxisMode('roi')" id="cr-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">報酬率 (%)</button>
+          <button onclick="setYAxisMode('equity')" id="cr-y-eq" class="px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">總資產 (NT$)</button>
+        </div>
+      </div>
+
+      <!-- 1M / 3M / 6M 冠軍配置規則卡片 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3" id="cr-rule-cards"></div>
+
+      <!-- 輪動新策略 vs 單一冠軍 vs 大盤/0050 比較表 -->
+      <div class="card p-4 overflow-x-auto">
+        <h2 class="text-sm font-bold text-white mb-3">趨勢冠軍輪動 vs 各單一冠軍 vs 大盤 / 台灣50 績效比較表</h2>
+        <table class="w-full text-xs text-left border-collapse min-w-[820px]" id="cr-compare-table"></table>
+      </div>
+
+      <!-- 輪動趨勢比較圖 -->
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-sm font-bold text-white">趨勢冠軍輪動 vs 單一冠軍 vs 大盤 / 台灣50 趨勢比較圖</h2>
+          <span class="text-xs text-slate-400" id="cr-chart-subtitle">--</span>
+        </div>
+        <div id="cr-chart" style="width: 100%; height: 500px;"></div>
+      </div>
+    </section>
+
   </main>
 
 <script>
@@ -292,6 +335,7 @@ let ovChart = null;
 let bigChart = null;
 let hwChart = null;
 let trChart = null;
+let crChart = null;
 
 function isRollingMode(m) {
   return m === 'rolling_6m' || m === 'rolling_3m' || m === 'rolling_1m';
@@ -398,7 +442,7 @@ async function refreshBaselines() {
 }
 
 function switchTab(tab) {
-  ['overview', 'bigchart', 'highwin', 'trendrank'].forEach(t => {
+  ['overview', 'bigchart', 'highwin', 'trendrank', 'champrot'].forEach(t => {
     document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
   });
@@ -408,6 +452,8 @@ function switchTab(tab) {
     setTimeout(() => renderHighWinTab(), 50);
   } else if (tab === 'trendrank') {
     setTimeout(() => renderTrendRankTab(), 50);
+  } else if (tab === 'champrot') {
+    setTimeout(() => renderChampRotTab(), 50);
   } else if (tab === 'overview') {
     setTimeout(() => { if (ovChart) ovChart.resize(); }, 50);
   }
@@ -432,17 +478,23 @@ function setMode(mode) {
         ? 'hw-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold'
         : 'hw-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
     }
+    const cb = document.getElementById('cr-mode-' + m);
+    if (cb) {
+      cb.className = (m === mode)
+        ? 'cr-mode-btn px-2.5 py-1 rounded text-xs bg-sky-500 text-slate-950 font-bold'
+        : 'cr-mode-btn px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
+    }
   });
   renderAll();
 }
 
 function setYAxisMode(ym) {
   Y_AXIS_MODE = ym;
-  ['ov-y-roi', 'bc-y-roi', 'hw-y-roi'].forEach(id => {
+  ['ov-y-roi', 'bc-y-roi', 'hw-y-roi', 'cr-y-roi'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.className = ym === 'roi' ? 'px-2.5 py-1 rounded text-xs bg-sky-600 text-white' : 'px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
   });
-  ['ov-y-eq', 'bc-y-eq', 'hw-y-eq'].forEach(id => {
+  ['ov-y-eq', 'bc-y-eq', 'hw-y-eq', 'cr-y-eq'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.className = ym === 'equity' ? 'px-2.5 py-1 rounded text-xs bg-sky-600 text-white' : 'px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
   });
@@ -451,6 +503,9 @@ function setYAxisMode(ym) {
   renderBigChart();
   if (!document.getElementById('view-highwin').classList.contains('hidden')) {
     renderHighWinTab();
+  }
+  if (!document.getElementById('view-champrot').classList.contains('hidden')) {
+    renderChampRotTab();
   }
 }
 
@@ -481,6 +536,9 @@ function renderAll() {
   }
   if (!document.getElementById('view-highwin').classList.contains('hidden')) {
     renderHighWinTab();
+  }
+  if (!document.getElementById('view-champrot').classList.contains('hidden')) {
+    renderChampRotTab();
   }
 }
 
@@ -1315,11 +1373,210 @@ function renderTrendRankTab() {
   `;
 }
 
+function renderChampRotTab() {
+  const crMap = DATA?.champion_rotation;
+  if (!crMap) return;
+  const isRolling = isRollingMode(CURRENT_MODE);
+  const crList = [crMap.champ_1m, crMap.champ_3m, crMap.champ_6m].filter(Boolean);
+
+  // 1. 規則卡片
+  document.getElementById('cr-rule-cards').innerHTML = crList.map(c => `
+    <div class="card p-3.5 border-l-4" style="border-left-color:${c.color}">
+      <div class="font-bold text-sm text-white flex items-center justify-between">
+        <span>${c.name}</span>
+        <span class="text-[11px] text-slate-400">切換次數：${c.modes['10y']?.metrics?.switch_count ?? '-'} 次 (10年)</span>
+      </div>
+      <div class="text-xs text-slate-300 mt-2 space-y-1">
+        <div>📈 多頭段 → <span class="text-rose-300 font-semibold">${c.champion_names.BULL}</span></div>
+        <div>⚖️ 盤整段 → <span class="text-amber-300 font-semibold">${c.champion_names.SIDEWAYS}</span></div>
+        <div>📉 空頭段 → <span class="text-emerald-300 font-semibold">${c.champion_names.BEAR}</span></div>
+      </div>
+    </div>
+  `).join('');
+
+  // 2. 比較對象：3組輪動新策略 + 大盤 + 0050 + 各單一冠軍 (S6_O2, S1_O1, S2_O3, 盤後零股)
+  const refList = [
+    DATA.strategies.twii,
+    DATA.strategies['0050'],
+    DATA.strategies.multi_top1,
+    DATA.strategies.multi_top2,
+    DATA.strategies.multi_top3,
+    DATA.strategies.odd_lot,
+  ].filter(Boolean);
+  const allCompare = [...crList, ...refList];
+  const twii = DATA.strategies.twii;
+  const tbl = document.getElementById('cr-compare-table');
+
+  if (!isRolling) {
+    const twiiRoi = twii.modes[CURRENT_MODE].metrics.roi_on_cost_pct;
+    tbl.innerHTML = `
+      <thead>
+        <tr class="border-b border-slate-800 text-slate-400">
+          <th class="py-2 px-2">策略 / 基準</th>
+          <th class="py-2 px-2">類型</th>
+          <th class="py-2 px-2 text-right">總投入本金</th>
+          <th class="py-2 px-2 text-right">期末總資產</th>
+          <th class="py-2 px-2 text-right">累積報酬率</th>
+          <th class="py-2 px-2 text-right">年化 (XIRR)</th>
+          <th class="py-2 px-2 text-right">最大回撤 (MDD)</th>
+          <th class="py-2 px-2 text-right">vs 加權大盤</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/70">
+        ${allCompare.map(s => {
+          const m = s.modes[CURRENT_MODE].metrics;
+          const isNew = s.group === '趨勢冠軍輪動';
+          const vsTwii = m.roi_on_cost_pct - twiiRoi;
+          return `
+            <tr class="${isNew ? 'bg-slate-900/70' : ''} hover:bg-slate-800/40">
+              <td class="py-2 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap">
+                <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${s.color}"></span>${s.name}
+              </td>
+              <td class="py-2 px-2 whitespace-nowrap ${isNew ? 'text-sky-300 font-bold' : 'text-slate-400'}">${s.group}</td>
+              <td class="py-2 px-2 text-right text-slate-300 whitespace-nowrap">${fmtMoney(m.total_contributed)}</td>
+              <td class="py-2 px-2 text-right font-semibold text-white whitespace-nowrap">${fmtMoney(m.final_equity)}</td>
+              <td class="py-2 px-2 text-right font-bold whitespace-nowrap ${pctColor(m.roi_on_cost_pct)}">${fmtPct(m.roi_on_cost_pct)}</td>
+              <td class="py-2 px-2 text-right whitespace-nowrap ${pctColor(m.xirr_pct)}">${fmtPct(m.xirr_pct)}</td>
+              <td class="py-2 px-2 text-right text-emerald-400 whitespace-nowrap">${m.mdd_pct.toFixed(2)}%</td>
+              <td class="py-2 px-2 text-right font-semibold whitespace-nowrap ${s.id === 'twii' ? 'text-slate-500' : pctColor(vsTwii)}">${s.id === 'twii' ? '基準' : fmtPct(vsTwii)}</td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    `;
+  } else {
+    tbl.innerHTML = `
+      <thead>
+        <tr class="border-b border-slate-800 text-slate-400">
+          <th class="py-2 px-2">策略 / 基準</th>
+          <th class="py-2 px-2">類型</th>
+          <th class="py-2 px-2 text-right">測試輪數</th>
+          <th class="py-2 px-2 text-right">平均單輪報酬率</th>
+          <th class="py-2 px-2 text-right">打敗大盤勝率</th>
+          <th class="py-2 px-2 text-right">最佳單輪</th>
+          <th class="py-2 px-2 text-right">最差單輪</th>
+          <th class="py-2 px-2 text-right">平均 MDD</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/70">
+        ${allCompare.map(s => {
+          const sm = s.modes[CURRENT_MODE].summary;
+          const isNew = s.group === '趨勢冠軍輪動';
+          return `
+            <tr class="${isNew ? 'bg-slate-900/70' : ''} hover:bg-slate-800/40">
+              <td class="py-2 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap">
+                <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${s.color}"></span>${s.name}
+              </td>
+              <td class="py-2 px-2 whitespace-nowrap ${isNew ? 'text-sky-300 font-bold' : 'text-slate-400'}">${s.group}</td>
+              <td class="py-2 px-2 text-right text-slate-300">${sm.rounds_count}</td>
+              <td class="py-2 px-2 text-right font-bold ${pctColor(sm.avg_roi_pct)}">${fmtPct(sm.avg_roi_pct)}</td>
+              <td class="py-2 px-2 text-right text-amber-300">${s.id === 'twii' ? '基準' : sm.beat_twii_rate_pct + '%'}</td>
+              <td class="py-2 px-2 text-right text-rose-400">${fmtPct(sm.best_roi_pct)}</td>
+              <td class="py-2 px-2 text-right text-emerald-400">${fmtPct(sm.worst_roi_pct)}</td>
+              <td class="py-2 px-2 text-right text-slate-300">${sm.avg_mdd_pct.toFixed(2)}%</td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    `;
+  }
+
+  // 3. 繪製輪動對照圖
+  document.getElementById('cr-chart-subtitle').textContent = MODE_DESCRIPTIONS[CURRENT_MODE] || '';
+  const el = document.getElementById('cr-chart');
+  if (typeof echarts !== 'undefined') {
+    crChart = crChart || echarts.init(el);
+    if (!isRolling) {
+      const { commonDates, perStratMaps } = buildValidatedDateAxis(allCompare, CURRENT_MODE);
+      const series = allCompare.map(s => {
+        const isNew = s.group === '趨勢冠軍輪動';
+        const isBench = BENCHMARK_IDS.has(s.id);
+        return {
+          name: s.name,
+          type: 'line',
+          showSymbol: false,
+          lineStyle: {
+            width: isNew ? 3.2 : (isBench ? 1.8 : 1.6),
+            type: s.id === 'twii' ? 'dashed' : (s.id === '0050' ? 'dotted' : (isNew ? 'solid' : 'dashed')),
+            opacity: isNew || isBench ? 1.0 : 0.65,
+          },
+          itemStyle: { color: s.color },
+          emphasis: { focus: 'series', lineStyle: { width: 4.5 } },
+          blur: { lineStyle: { opacity: 0.12 } },
+          endLabel: {
+            show: isNew || isBench,
+            color: s.color,
+            fontSize: 11,
+            fontWeight: 'bold',
+            formatter: (p) => p.value == null ? '' : `${s.name.split(' ')[0]} ${Y_AXIS_MODE === 'roi' ? Number(p.value).toFixed(1) + '%' : (Number(p.value)/10000).toFixed(0) + '萬'}`,
+          },
+          labelLayout: { moveOverlap: 'shiftY' },
+          data: commonDates.map(d => perStratMaps[s.id].map[d] ?? null),
+        };
+      });
+      crChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'axis', order: 'valueDesc',
+          backgroundColor: 'rgba(15, 23, 42, 0.95)', borderColor: '#334155', textStyle: { color: '#e2e8f0', fontSize: 12 },
+          valueFormatter: (v) => v == null ? '-' : (Y_AXIS_MODE === 'roi' ? `${Number(v).toFixed(2)}%` : fmtMoney(v)),
+        },
+        legend: { type: 'scroll', top: 4, textStyle: { color: '#cbd5e1', fontSize: 11 } },
+        grid: { left: 68, right: 175, top: 44, bottom: 52 },
+        dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', height: 22, bottom: 6 }],
+        xAxis: { type: 'category', data: commonDates, axisLabel: { color: '#94a3b8', fontSize: 11 } },
+        yAxis: {
+          type: 'value', scale: true, splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: { color: '#94a3b8', fontSize: 11, formatter: (v) => Y_AXIS_MODE === 'roi' ? `${v}%` : `${(v/10000).toFixed(0)}萬` },
+        },
+        series,
+      }, true);
+    } else {
+      const { refRounds, alignedByStrat } = validateAndAlignRollingRounds(allCompare, CURRENT_MODE);
+      const xLabels = refRounds.map(r => `${r.round_id}\n${r.start.slice(2)}~${r.end.slice(2)}`);
+      const series = allCompare.map(s => {
+        const isBench = BENCHMARK_IDS.has(s.id);
+        const isNew = s.group === '趨勢冠軍輪動';
+        return {
+          name: s.name,
+          type: isBench ? 'line' : 'bar',
+          barMaxWidth: 12,
+          lineStyle: isBench ? { width: 2.2, type: s.id === 'twii' ? 'dashed' : 'dotted' } : undefined,
+          itemStyle: { color: s.color, opacity: isNew || isBench ? 1.0 : 0.45 },
+          data: refRounds.map(ref => {
+            const rr = alignedByStrat[s.id][`${ref.round_id}|${ref.start}|${ref.end}`];
+            if (!rr) return null;
+            return Y_AXIS_MODE === 'roi' ? rr.roi_on_cost_pct : rr.final_equity;
+          }),
+        };
+      });
+      crChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'axis', order: 'valueDesc',
+          backgroundColor: 'rgba(15, 23, 42, 0.95)', borderColor: '#334155', textStyle: { color: '#e2e8f0', fontSize: 12 },
+          valueFormatter: (v) => v == null ? '缺資料' : (Y_AXIS_MODE === 'roi' ? `${Number(v).toFixed(2)}%` : fmtMoney(v)),
+        },
+        legend: { type: 'scroll', top: 4, textStyle: { color: '#cbd5e1', fontSize: 11 } },
+        grid: { left: 68, right: 24, top: 44, bottom: 62 },
+        xAxis: { type: 'category', data: xLabels, axisLabel: { color: '#94a3b8', fontSize: 10 } },
+        yAxis: {
+          type: 'value', scale: true, splitLine: { lineStyle: { color: '#1e293b' } },
+          axisLabel: { color: '#94a3b8', fontSize: 11, formatter: (v) => Y_AXIS_MODE === 'roi' ? `${v}%` : `${(v/10000).toFixed(0)}萬` },
+        },
+        series,
+      }, true);
+    }
+    crChart.resize();
+  }
+}
+
 window.addEventListener('resize', () => {
   if (ovChart) ovChart.resize();
   if (bigChart) bigChart.resize();
   if (hwChart) hwChart.resize();
   if (trChart) trChart.resize();
+  if (crChart) crChart.resize();
 });
 
 init();

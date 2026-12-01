@@ -31,6 +31,7 @@ from app.engines.dca_strategies import (
     sim_benchmark_dca,
     sim_multi_strategy_dca,
     sim_odd_lot_dca,
+    sim_regime_champion_dca,
     sim_us_tw_swing_dca,
 )
 from app.metrics import add_months, build_rolling_windows
@@ -520,6 +521,70 @@ class UnifiedResearchEngine:
                 "rounds": per_round,
             }
 
+        # 趨勢冠軍輪動策略 (1M / 3M / 6M 切換週期，無未來函數)
+        champ_specs = [
+            {"id": "champ_1m", "rmode": "rolling_1m", "switch_months": 1, "name": "趨勢冠軍輪動 (1M切換)", "color": "#f43f5e"},
+            {"id": "champ_3m", "rmode": "rolling_3m", "switch_months": 3, "name": "趨勢冠軍輪動 (3M切換)", "color": "#38bdf8"},
+            {"id": "champ_6m", "rmode": "rolling_6m", "switch_months": 6, "name": "趨勢冠軍輪動 (6M切換)", "color": "#facc15"},
+        ]
+        champion_rotation: Dict[str, Any] = {}
+        for cspec in champ_specs:
+            tr_sum = trend_ranking[cspec["rmode"]]["summary_by_trend"]
+            cmap = {
+                t: tr_sum[t]["ranking"][0]["id"]
+                for t in ("BULL", "SIDEWAYS", "BEAR")
+            }
+            sw_m = cspec["switch_months"]
+
+            def _run_c(dates_list: List[str]) -> Dict[str, Any]:
+                return sim_regime_champion_dca(
+                    dates_list, sw_m, cmap, self.price_lookup, self.multi_signals,
+                    self.regime_by_date, self.div_map, self.etf_set
+                )
+
+            def _run_c_roll(windows: List[Dict[str, Any]], mkey: str, thr: float) -> Dict[str, Any]:
+                rds = []
+                for idx, w in enumerate(windows):
+                    r = _run_c(w["dates"])
+                    m = r["metrics"]
+                    tw_ret, trd = self._classify_window_trend(w["dates"], thr)
+                    bm_roi = twii_refs[mkey][idx]["roi_on_cost_pct"]
+                    rds.append({
+                        "round_id": w["round_id"], "label": w["label"],
+                        "start": w["start"], "end": w["end"],
+                        "twii_ret_pct": tw_ret, "trend": trd, **m,
+                        "beat_twii": m["roi_on_cost_pct"] > bm_roi,
+                    })
+                rois = [x["roi_on_cost_pct"] for x in rds]
+                mdds = [x["mdd_pct"] for x in rds]
+                beats = sum(1 for x in rds if x["beat_twii"])
+                sm = {
+                    "rounds_count": len(rds),
+                    "avg_roi_pct": round(sum(rois) / len(rois), 2) if rds else 0.0,
+                    "positive_rate_pct": round(sum(1 for r in rois if r > 0) / len(rois) * 100.0, 1) if rds else 0.0,
+                    "beat_twii_rate_pct": round(beats / len(rds) * 100.0, 1) if rds else 0.0,
+                    "best_roi_pct": round(max(rois), 2) if rds else 0.0,
+                    "worst_roi_pct": round(min(rois), 2) if rds else 0.0,
+                    "avg_mdd_pct": round(sum(mdds) / len(mdds), 2) if rds else 0.0,
+                }
+                return {"summary": sm, "rounds": rds}
+
+            champion_rotation[cspec["id"]] = {
+                **cspec,
+                "group": "趨勢冠軍輪動",
+                "champion_map": cmap,
+                "champion_names": {t: strategies_out[sid]["name"] for t, sid in cmap.items()},
+                "modes": {
+                    "10y": _run_c(self.dates_10y),
+                    "5y": _run_c(self.dates_5y),
+                    "3y": _run_c(self.dates_3y),
+                    "1y": _run_c(self.dates_1y),
+                    "rolling_6m": _run_c_roll(self.rolling_6m_windows, "rolling_6m", 3.0),
+                    "rolling_3m": _run_c_roll(self.rolling_3m_windows, "rolling_3m", 3.0),
+                    "rolling_1m": _run_c_roll(self.rolling_1m_windows, "rolling_1m", 2.0),
+                },
+            }
+
         payload = {
             "project": "自動操盤戰略研究",
             "generated_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
@@ -540,6 +605,7 @@ class UnifiedResearchEngine:
             "strategies": strategies_out,
             "high_win_variants": high_win_variants,
             "trend_ranking": trend_ranking,
+            "champion_rotation": champion_rotation,
         }
 
         out_path = RESULTS_DIR / "unified_results.json"
