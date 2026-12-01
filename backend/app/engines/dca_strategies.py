@@ -415,6 +415,8 @@ def sim_multi_strategy_dca(
     market_map: Dict[str, str],
     filter_cfg: Optional[Dict[str, Any]] = None,
     bear_filter: bool = False,
+    hard_stop_pct: Optional[float] = None,
+    crash_pause_dates: Optional[Set[str]] = None,
 ) -> Dict[str, Any]:
     week_first = get_week_first_set(dates)
     cash = INITIAL_CAPITAL
@@ -468,7 +470,8 @@ def sim_multi_strategy_dca(
                 pos["pending_exit"] = ""
                 pos["stop"] = max(pos["stop"], pos["entry_px"] * 1.005)
 
-        allow_entry = not ((op_id == "O1" or bear_filter) and regime == "BEAR")
+        crash_paused = bool(crash_pause_dates and dt in crash_pause_dates)
+        allow_entry = (not ((op_id == "O1" or bear_filter) and regime == "BEAR")) and (not crash_paused)
         if allow_entry and len(positions) < max_holdings and pending_buys:
             for sym in pending_buys:
                 if len(positions) >= max_holdings:
@@ -502,6 +505,9 @@ def sim_multi_strategy_dca(
             if not bar:
                 continue
             adj_c, raw_c = bar["adj_close"], bar["raw_close"]
+            if hard_stop_pct is not None and raw_c <= pos["entry_px"] * (1.0 - hard_stop_pct):
+                pos["pending_exit"] = "HARD_STOP_15"
+                continue
             if op_id == "O1":
                 if raw_c <= pos["stop"] and adj_c <= pos["stop"]:
                     pos["pending_exit"] = "O1_STOP"

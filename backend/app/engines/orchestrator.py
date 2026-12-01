@@ -613,6 +613,7 @@ class UnifiedResearchEngine:
             "trend_ranking": trend_ranking,
             "champion_rotation": champion_rotation,
             "three_plans_5y": self._build_three_plans_5y(),
+            "s6_o2_v2": self._build_s6_o2_v2(twii_refs),
         }
 
         out_path = RESULTS_DIR / "unified_results.json"
@@ -655,6 +656,98 @@ class UnifiedResearchEngine:
                 "twii_60k": {"id": "twii_60k", "mode_tag": "大盤基準", "name": "股市大盤 (^TWII・6萬起)", "desc": "初始6萬＋每週5千買入加權指數對照", "color": "#94a3b8", "group": "6萬基準", **p_twii},
             },
         }
+
+    def _build_s6_o2_v2(self, twii_refs: Dict[str, Any]) -> Dict[str, Any]:
+        # 計算暴跌預警暫停開新倉日集合 (無未來函數，使用當日收盤已知現象觸發次日起 5 日暫停新開倉)
+        all_d = self.dates_10y
+        stock_syms = [s for s in self.market_map if s not in self.etf_set and s != "^TWII"]
+        crash_pause_dates: Set[str] = set()
+        pause_until = -1
+        for i, d in enumerate(all_d):
+            if i <= pause_until:
+                crash_pause_dates.add(d)
+            c = self.price_lookup.get((d, "^TWII"), {}).get("raw_close", 0.0)
+            c1 = self.price_lookup.get((all_d[i - 1], "^TWII"), {}).get("raw_close", c) if i >= 1 else c
+            c5 = self.price_lookup.get((all_d[i - 5], "^TWII"), {}).get("raw_close", c) if i >= 5 else c
+            chg1 = (c - c1) / c1 * 100.0 if c1 > 0 else 0.0
+            chg5 = (c - c5) / c5 * 100.0 if c5 > 0 else 0.0
+            tw_b = self.price_lookup.get((d, "^TWII"), {})
+            below_mas = tw_b.get("adj_close", 0) < tw_b.get("ma20", 0) and tw_b.get("adj_close", 0) < tw_b.get("ma60", 0)
+            cond1 = (chg1 <= -2.5 or chg5 <= -5.0) and below_mas
+
+            below_cnt = 0
+            tot_cnt = 0
+            for s in stock_syms:
+                sb = self.price_lookup.get((d, s))
+                if sb and sb["ma20"] > 0:
+                    tot_cnt += 1
+                    if sb["adj_close"] < sb["ma20"]:
+                        below_cnt += 1
+            cond2 = (tot_cnt > 0) and (below_cnt / tot_cnt > 0.70)
+            reg, is_hv = self.regime_by_date.get(d, ("SIDEWAYS", False))
+            cond3 = bool(is_hv)
+            cond4 = (reg == "BEAR")
+            if (int(cond1) + int(cond2) + int(cond3) + int(cond4)) >= 2:
+                pause_until = max(pause_until, i + 5)
+
+        specs = [
+            {"id": "s6_o2_stop15", "name": "S6_O2 新版 (-15%純停損常數)", "color": "#22c55e", "hard_stop": 0.15, "crash": None},
+            {"id": "s6_o2_crash", "name": "S6_O2 新版 (-15%停損＋暴跌預警)", "color": "#38bdf8", "hard_stop": 0.15, "crash": crash_pause_dates},
+        ]
+        out_items: Dict[str, Any] = {}
+        for sp in specs:
+            def _run(dlist: List[str], hs=sp["hard_stop"], cp=sp["crash"]) -> Dict[str, Any]:
+                r = sim_multi_strategy_dca(
+                    dlist, "S6", "O2", self.price_lookup, self.multi_signals["S6"],
+                    self.regime_by_date, self.div_map, self.etf_set, self.market_map,
+                    None, bear_filter=False, hard_stop_pct=hs, crash_pause_dates=cp
+                )
+                r.pop("symbol_stats", None)
+                return r
+
+            def _run_roll(windows: List[Dict[str, Any]], mkey: str, thr: float) -> Dict[str, Any]:
+                rds = []
+                for idx, w in enumerate(windows):
+                    r = _run(w["dates"])
+                    m = r["metrics"]
+                    tw_ret, trd = self._classify_window_trend(w["dates"], thr)
+                    bm_roi = twii_refs[mkey][idx]["roi_on_cost_pct"]
+                    rds.append({
+                        "round_id": w["round_id"], "label": w["label"],
+                        "start": w["start"], "end": w["end"],
+                        "twii_ret_pct": tw_ret, "trend": trd, **m,
+                        "beat_twii": m["roi_on_cost_pct"] > bm_roi,
+                    })
+                rois = [x["roi_on_cost_pct"] for x in rds]
+                mdds = [x["mdd_pct"] for x in rds]
+                beats = sum(1 for x in rds if x["beat_twii"])
+                sm = {
+                    "rounds_count": len(rds),
+                    "avg_roi_pct": round(sum(rois) / len(rois), 2) if rds else 0.0,
+                    "positive_rate_pct": round(sum(1 for r in rois if r > 0) / len(rois) * 100.0, 1) if rds else 0.0,
+                    "beat_twii_rate_pct": round(beats / len(rds) * 100.0, 1) if rds else 0.0,
+                    "best_roi_pct": round(max(rois), 2) if rds else 0.0,
+                    "worst_roi_pct": round(min(rois), 2) if rds else 0.0,
+                    "avg_mdd_pct": round(sum(mdds) / len(mdds), 2) if rds else 0.0,
+                }
+                return {"summary": sm, "rounds": rds}
+
+            out_items[sp["id"]] = {
+                "id": sp["id"],
+                "name": sp["name"],
+                "group": "S6_O2 優化新版",
+                "color": sp["color"],
+                "modes": {
+                    "10y": _run(self.dates_10y),
+                    "5y": _run(self.dates_5y),
+                    "3y": _run(self.dates_3y),
+                    "1y": _run(self.dates_1y),
+                    "rolling_6m": _run_roll(self.rolling_6m_windows, "rolling_6m", 3.0),
+                    "rolling_3m": _run_roll(self.rolling_3m_windows, "rolling_3m", 3.0),
+                    "rolling_1m": _run_roll(self.rolling_1m_windows, "rolling_1m", 2.0),
+                },
+            }
+        return {"crash_pause_days_10y": len(crash_pause_dates), "items": out_items}
 
         return payload
 

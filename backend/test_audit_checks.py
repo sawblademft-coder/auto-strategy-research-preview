@@ -85,6 +85,14 @@ def test_unified_results_alignment_and_integrity() -> None:
         m = tp[pid]["metrics"]
         assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
 
+    # 驗證 S6_O2 新版回滾驗證
+    v2 = data.get("s6_o2_v2", {}).get("items", {})
+    for vid in ("s6_o2_stop15", "s6_o2_crash"):
+        assert vid in v2, f"缺少 S6_O2 新版: {vid}"
+        for mode in ("10y", "5y", "3y", "1y"):
+            m = v2[vid]["modes"][mode]["metrics"]
+            assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
+
     # 驗證高勝率篩選對照版 (移除賠率 > 50% 標的)
     hw_vars = data.get("high_win_variants", {})
     expected_hw = ["us_tw_swing_hw", "odd_lot_hw", "multi_top1_hw", "multi_top2_hw", "multi_top3_hw"]
