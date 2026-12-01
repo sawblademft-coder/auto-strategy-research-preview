@@ -433,31 +433,41 @@
         <table class="w-full text-xs text-left border-collapse min-w-[860px]" id="v2-rounds-table"></table>
       </div>
 
-      <div class="card p-4 overflow-x-auto space-y-4" id="v2-risk-section">
+      <div class="card p-4 overflow-x-auto space-y-5" id="v2-risk-section">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-white">🔬 10 年深度風險與壓力測試評估（0050 / 基準新版 / 方案A / 方案C）</h2>
-          <span class="text-[11px] text-slate-400">以 10 年累計投入 NT$ 267.5 萬之淨值曲線與滾動輪次即時計算（含解套時間、本金虧損天數、年度報酬）</span>
+          <h2 class="text-sm font-bold text-white">🔬 一、10 年深度風險對比表（0050 / 基準新版 / 方案A / 方案C・含逐項評估解讀）</h2>
+          <span class="text-[11px] text-slate-400">以 10 年（2016-11-30 ~ 2026-11-27）累計投入 NT$ 267.5 萬之真實淨值曲線與滾動輪次即時計算</span>
         </div>
-        <table class="w-full text-xs text-left border-collapse min-w-[1060px]" id="v2-risk-table"></table>
+        <table class="w-full text-xs text-left border-collapse min-w-[920px]" id="v2-risk-table"></table>
 
-        <div>
-          <h3 class="text-xs font-bold text-slate-200 mb-2">📅 歷年年度時間加權報酬率對照（2017–2026 Annual TWR%）</h3>
-          <table class="w-full text-xs text-left border-collapse min-w-[820px]" id="v2-annual-table"></table>
+        <div class="p-4 rounded-lg bg-rose-950/25 border border-rose-800/60 text-slate-200 text-xs leading-relaxed space-y-2">
+          <h3 class="text-sm font-bold text-rose-300">⚠️ 二、方案 C 唯一需要注意的「真實風險痛點」</h3>
+          <p class="text-slate-300">看它最大回撤 <strong class="text-rose-300">-42.05%</strong> 發生的時間點，您就能一眼看穿它的性格：</p>
+          <ul class="list-disc pl-5 space-y-1.5 text-slate-200">
+            <li>這次 <strong class="text-rose-300">-42.05%</strong> 不是發生在空頭年，而是發生在 <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">2026-10-05</code> 高點 → <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">2026-11-23</code> 低點（僅僅 1.5 個月內急吐 42%）。</li>
+            <li><strong>原因</strong>：因為方案 C 取消了 <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">+18%</code> 正乖離停利，讓飆股盡情奔跑（例如 2023 全年狂漲 <strong class="text-rose-400">+154.9%</strong>、2026 全年 <strong class="text-rose-400">+106.1%</strong>），帳上累積了極厚的未實現獲利；但一旦市場急轉直下，在還沒觸發 <code class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">MA20 &lt; MA60</code> 出場前，<strong>短期帳面獲利會像雲霄飛車一樣大幅回吐</strong>。</li>
+            <li><strong>本金其實很安全</strong>：10 年內 <strong>96.6%</strong> 的交易日帳面均高於總投入本金，最慘虧損本金幅度僅 <strong>-9.71%</strong>（發生於 2018-10-26），最長未創新高套牢期僅 <strong>276 天 (~13.1 個月)</strong>，解套速度反而比 0050（23.8 個月）快了超過 10 個月。</li>
+          </ul>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div class="p-3.5 rounded-lg bg-sky-950/30 border border-sky-800/60 text-slate-200 leading-relaxed space-y-1.5">
-            <div class="font-bold text-sky-300 text-sm">📘 方案 A（停泊 0050・穩健升級）詳細評估</div>
-            <div>• <strong>操作機制</strong>：完整保留原 <code>S6_O2 (-15%停損)</code> 與 <code>+18%</code> 正乖離停利，僅在帳戶現金 <code>≥ 15,000</code> 時保留 <code>5,000</code> 緩衝，將閒置現金自動買入 <code>0050</code>；出現個股訊號時即時變現轉買。</div>
-            <div>• <strong>風險與報酬特徵</strong>：10 年資產由 1,483 萬提升至 <strong>1,707 萬 (+538.3%)</strong>，最長套牢期縮短至 <strong>14.5 個月</strong>，6M 滾動勝率升至 <strong>70.0%</strong>，5 年 MDD（-28.20%）與基準幾乎一致。</div>
-            <div>• <strong>適合對象</strong>：希望把閒置現金效率拉滿、又想在 <code>+18%</code> 正乖離提早落袋為安、維持較平滑曲線的穩健型投資人。</div>
+            <div class="font-bold text-sky-300 text-sm">📘 三、方案 A（停泊 0050・穩健升級）評估總結</div>
+            <div>• <strong>操作機制</strong>：完整保留原 <code>S6_O2 (-15%停損)</code> 與 <code>+18%</code> 正乖離停利，僅將閒置現金（≥ 1.5 萬時保留 5 千緩衝）自動買入 <code>0050</code>；遇個股訊號時走盤中零股即時變現（T+2 淨額互抵）。</div>
+            <div>• <strong>優勢與風險</strong>：10 年資產由 1,483 萬提升至 <strong>1,707 萬 (+538.3%)</strong>，最長套牢縮短至 <strong>14.5 個月</strong>，6M 勝率升至 <strong>70.0%</strong>，5 年 MDD（-28.20%）與基準幾乎一致。</div>
+            <div>• <strong>適合對象</strong>：希望保有 <code>+18%</code> 正乖離落袋為安、曲線較平滑、不願忍受暴賺後大幅吐回浮盈的穩健型投資人。</div>
           </div>
           <div class="p-3.5 rounded-lg bg-amber-950/30 border border-amber-800/60 text-slate-200 leading-relaxed space-y-1.5">
-            <div class="font-bold text-amber-300 text-sm">🔥 方案 C（停泊 0050＋取消乖離停利・積極翻倍）詳細評估</div>
-            <div>• <strong>操作機制</strong>：在方案 A 基礎上，<strong>取消 <code>+18%</code> 正乖離停利天花板</strong>，讓投信鎖碼主升段飆股一路抱到 <code>MA20 &lt; MA60</code> 轉弱或 <code>-15%</code> 收盤硬停損才出場。</div>
-            <div>• <strong>本金安全度</strong>：10 年資產翻倍至 <strong>2,847 萬 (+964.2%，XIRR 42.92%)</strong>，<strong>96.6% 的交易日帳面高於總投入本金</strong>，歷史最慘本金虧損僅 <strong>-9.71%</strong>，最長套牢僅 <strong>13.1 個月</strong>（比 0050 快 10 個月），6M 勝率達 <strong>75.0%</strong>。</div>
-            <div>• <strong>核心風險提醒</strong>：最大回撤 <strong>-42.05%</strong> 發生於高檔暴賺後的急殺段（例如 2026-10~11 一個半月內吐回 42% 浮盈）。風險不在本金歸零，而在<strong>心理承受度</strong>——實盤嚴禁在大幅回吐時恐慌手動砍單。</div>
+            <div class="font-bold text-amber-300 text-sm">🔥 四、方案 C（停泊 0050＋取消乖離停利・積極翻倍）評估總結</div>
+            <div>• <strong>客觀風險評級</strong>：<strong>中高波動、但低本金毀滅風險</strong>（無槓桿、有 -15% 收盤硬停損、最慘僅虧本金 -9.71%、6M 勝率高達 75.0%）。</div>
+            <div>• <strong>適合對象</strong>：若您的心臟能接受「帳面從 3,000 萬一個半月內回吐到 1,800 萬，依然堅持不手動亂賣、交給程式嚴守紀律」，方案 C 的風險報酬比（10 年 XIRR 42.92% / 期末 2,847 萬）極度划算。</div>
+            <div>• <strong>實盤紀律</strong>：買股需先賣 0050 確認成交再買（盤中零股 09:10 起，預留 1% 緩衝）；有額外閒錢時隨時可補多，逢大盤破月線多補效果最佳。</div>
           </div>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-bold text-slate-200 mb-2">📅 五、歷年年度時間加權報酬率對照（2017–2026 Annual TWR%）</h3>
+          <table class="w-full text-xs text-left border-collapse min-w-[820px]" id="v2-annual-table"></table>
         </div>
       </div>
     </section>
@@ -2233,46 +2243,119 @@ function renderS6O2V2Tab() {
   const annTbl = document.getElementById('v2-annual-table');
   const ra = v2.risk_assessment || [];
   if (riskTbl && ra.length) {
+    const byId = Object.fromEntries(ra.map(x => [x.id, x]));
+    const r0 = byId['0050'];
+    const rb = byId['s6_o2_stop15'];
+    const rA = byId['s6_o2_opt_a'];
+    const rC = byId['s6_o2_opt_c'];
+    const fmtWan = (x) => x ? `${Math.round(x.final_equity / 10000).toLocaleString()} 萬 <span class="text-[11px] text-slate-400">(${x.roi_10y_pct >= 0 ? '+' : ''}${Math.round(x.roi_10y_pct)}%)</span>` : '—';
+    const fmtY22 = (x) => (x && x.annual_twr && x.annual_twr['2022'] != null) ? `${x.annual_twr['2022'].toFixed(1)}%` : '—';
+    const rows = [
+      {
+        label: '10 年期末資產',
+        v0: fmtWan(r0), vb: fmtWan(rb), va: fmtWan(rA), vc: fmtWan(rC),
+        note: '方案C 資產幾乎是基準的 2 倍；方案A 比基準多賺 224 萬',
+      },
+      {
+        label: '最大回撤 (MDD)',
+        v0: r0 ? `${r0.mdd_pct.toFixed(2)}%` : '—',
+        vb: rb ? `${rb.mdd_pct.toFixed(2)}%` : '—',
+        va: rA ? `${rA.mdd_pct.toFixed(2)}%` : '—',
+        vc: rC ? `${rC.mdd_pct.toFixed(2)}%` : '—',
+        note: '方案C 比基準多跌約 4.3%（發生於 2026-10~11 高檔回吐）',
+      },
+      {
+        label: '最長套牢期（未創新高）',
+        v0: r0 ? `${r0.max_underwater_days} 天 (~${r0.max_underwater_months}月)` : '—',
+        vb: rb ? `${rb.max_underwater_days} 天 (~${rb.max_underwater_months}月)` : '—',
+        va: rA ? `${rA.max_underwater_days} 天 (~${rA.max_underwater_months}月)` : '—',
+        vc: rC ? `${rC.max_underwater_days} 天 (~${rC.max_underwater_months}月)` : '—',
+        note: '方案C 解套反而最快（比 0050 快 10 個月以上）',
+      },
+      {
+        label: '跌破本金天數比例',
+        v0: r0 ? `${r0.below_cost_days_pct.toFixed(1)}%` : '—',
+        vb: rb ? `${rb.below_cost_days_pct.toFixed(1)}%` : '—',
+        va: rA ? `${rA.below_cost_days_pct.toFixed(1)}%` : '—',
+        vc: rC ? `${rC.below_cost_days_pct.toFixed(1)}%` : '—',
+        note: '方案C 96.6% 時間處於獲利；方案A 98.6% 時間獲利',
+      },
+      {
+        label: '最慘虧損本金幅度',
+        v0: r0 ? `${r0.worst_roi_on_cost_pct.toFixed(2)}% <span class="text-[10px] text-slate-400">(${r0.worst_roi_date.slice(0,7)})</span>` : '—',
+        vb: rb ? `${rb.worst_roi_on_cost_pct.toFixed(2)}% <span class="text-[10px] text-slate-400">(${rb.worst_roi_date.slice(0,7)})</span>` : '—',
+        va: rA ? `${rA.worst_roi_on_cost_pct.toFixed(2)}% <span class="text-[10px] text-slate-400">(${rA.worst_roi_date.slice(0,7)})</span>` : '—',
+        vc: rC ? `${rC.worst_roi_on_cost_pct.toFixed(2)}% <span class="text-[10px] text-slate-400">(${rC.worst_roi_date.slice(0,7)})</span>` : '—',
+        note: '本金實質虧損很有限（方案C 最慘不到 -10%）',
+      },
+      {
+        label: '深度回撤天數 (DD ≤ -30%)',
+        v0: r0 ? `${r0.dd_le_30_pct.toFixed(1)}%` : '—',
+        vb: rb ? `${rb.dd_le_30_pct.toFixed(1)}%` : '—',
+        va: rA ? `${rA.dd_le_30_pct.toFixed(1)}%` : '—',
+        vc: rC ? `${rC.dd_le_30_pct.toFixed(1)}%` : '—',
+        note: '方案A 與方案C 極端重挫天數皆比 0050 還少',
+      },
+      {
+        label: '2022 空頭年報酬',
+        v0: fmtY22(r0), vb: fmtY22(rb), va: fmtY22(rA), vc: fmtY22(rC),
+        note: '全數大幅比 0050 (-21.7%) 抗跌；方案A 僅 -5.0%',
+      },
+      {
+        label: '6M 滾動平均 / 勝率',
+        v0: '—',
+        vb: rb ? `${rb.roll_6m_avg_roi.toFixed(2)}% / ${rb.roll_6m_pos_rate.toFixed(1)}%` : '—',
+        va: rA ? `${rA.roll_6m_avg_roi.toFixed(2)}% / ${rA.roll_6m_pos_rate.toFixed(1)}%` : '—',
+        vc: rC ? `${rC.roll_6m_avg_roi.toFixed(2)}% / ${rC.roll_6m_pos_rate.toFixed(1)}%` : '—',
+        note: '方案C 勝率高出基準 10%（達 75%）；方案A 達 70%',
+      },
+      {
+        label: '6M 滾動最差單期 / 平均MDD',
+        v0: '—',
+        vb: rb ? `${rb.roll_6m_worst_roi.toFixed(2)}% / ${rb.roll_6m_avg_mdd.toFixed(2)}%` : '—',
+        va: rA ? `${rA.roll_6m_worst_roi.toFixed(2)}% / ${rA.roll_6m_avg_mdd.toFixed(2)}%` : '—',
+        vc: rC ? `${rC.roll_6m_worst_roi.toFixed(2)}% / ${rC.roll_6m_avg_mdd.toFixed(2)}%` : '—',
+        note: '短期回撤風險僅比基準微增約 1%~1.5%',
+      },
+      {
+        label: '3M 滾動平均 / 最差單期',
+        v0: '—',
+        vb: rb ? `${rb.roll_3m_avg_roi.toFixed(2)}% / ${rb.roll_3m_worst_roi.toFixed(2)}%` : '—',
+        va: rA ? `${rA.roll_3m_avg_roi.toFixed(2)}% / ${rA.roll_3m_worst_roi.toFixed(2)}%` : '—',
+        vc: rC ? `${rC.roll_3m_avg_roi.toFixed(2)}% / ${rC.roll_3m_worst_roi.toFixed(2)}%` : '—',
+        note: '極端單季風險幾乎相同，但平均報酬明顯拉升',
+      },
+      {
+        label: '1M 滾動平均 / 勝率',
+        v0: '—',
+        vb: rb ? `${rb.roll_1m_avg_roi.toFixed(2)}% / ${rb.roll_1m_pos_rate.toFixed(1)}%` : '—',
+        va: rA ? `${rA.roll_1m_avg_roi.toFixed(2)}% / ${rA.roll_1m_pos_rate.toFixed(1)}%` : '—',
+        vc: rC ? `${rC.roll_1m_avg_roi.toFixed(2)}% / ${rC.roll_1m_pos_rate.toFixed(1)}%` : '—',
+        note: '方案A 與方案C 單月正報酬勝率均優於基準',
+      },
+    ];
     riskTbl.innerHTML = `
       <thead>
-        <tr class="border-b border-slate-800 text-slate-400">
-          <th class="py-2 px-2">評估項目</th>
-          <th class="py-2 px-2 text-right">10年期末資產</th>
-          <th class="py-2 px-2 text-right">最大回撤 (MDD) / 修復</th>
-          <th class="py-2 px-2 text-right">最長套牢期</th>
-          <th class="py-2 px-2 text-right">跌破本金天數</th>
-          <th class="py-2 px-2 text-right">最慘虧損本金</th>
-          <th class="py-2 px-2 text-right">DD≤-20% / -30%</th>
-          <th class="py-2 px-2 text-right">6M平均 / 勝率</th>
-          <th class="py-2 px-2 text-right">6M最差 / 平均MDD</th>
-          <th class="py-2 px-2 text-right">3M平均 / 最差</th>
-          <th class="py-2 px-2 text-right">1M平均 / 勝率</th>
+        <tr class="border-b border-slate-700 text-slate-300 bg-slate-900/70">
+          <th class="py-2.5 px-3">風險評估指標</th>
+          <th class="py-2.5 px-3 text-center">0050 大盤基準</th>
+          <th class="py-2.5 px-3 text-center">0. 現行基準<div class="text-[10px] text-emerald-400 font-normal">S6_O2 (-15%)</div></th>
+          <th class="py-2.5 px-3 text-center bg-sky-950/30">A. 穩健升級版<div class="text-[10px] text-sky-300 font-normal">停泊 0050</div></th>
+          <th class="py-2.5 px-3 text-center bg-amber-950/30">C. 積極翻倍版<div class="text-[10px] text-amber-300 font-normal">停泊 0050 + 取消乖離停利</div></th>
+          <th class="py-2.5 px-3">評估解讀</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-800/70">
-        ${ra.map(r => {
-          const r6 = r.roll_6m_avg_roi != null ? `${fmtPct(r.roll_6m_avg_roi)} / ${r.roll_6m_pos_rate.toFixed(1)}%` : '—';
-          const r6w = r.roll_6m_worst_roi != null ? `${r.roll_6m_worst_roi.toFixed(2)}% / ${r.roll_6m_avg_mdd.toFixed(2)}%` : '—';
-          const r3 = r.roll_3m_avg_roi != null ? `${fmtPct(r.roll_3m_avg_roi)} / ${r.roll_3m_worst_roi.toFixed(2)}%` : '—';
-          const r1 = r.roll_1m_avg_roi != null ? `${fmtPct(r.roll_1m_avg_roi)} / ${r.roll_1m_pos_rate.toFixed(1)}%` : '—';
-          const hl = r.id === 's6_o2_opt_c' ? 'bg-amber-950/20' : (r.id === 's6_o2_opt_a' ? 'bg-sky-950/20' : '');
-          const recTxt = r.mdd_rec_days > 0 ? `修復:${r.mdd_rec_date}` : (r.mdd_rec_date || '');
-          return `
-            <tr class="${hl} hover:bg-slate-800/40">
-              <td class="py-2.5 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap"><span class="w-2.5 h-2.5 rounded-full" style="background:${r.color}"></span>${r.name}</td>
-              <td class="py-2.5 px-2 text-right font-bold text-white whitespace-nowrap">${fmtMoney(r.final_equity)} <span class="text-[10px] ${pctColor(r.roi_10y_pct)}">(${fmtPct(r.roi_10y_pct)})</span></td>
-              <td class="py-2.5 px-2 text-right text-emerald-400 font-semibold whitespace-nowrap">${r.mdd_pct.toFixed(2)}%<div class="text-[10px] text-slate-400">${r.mdd_peak_date}→${r.mdd_trough_date} (${recTxt})</div></td>
-              <td class="py-2.5 px-2 text-right text-slate-200 whitespace-nowrap">${r.max_underwater_days}天 <span class="text-[10px] text-slate-400">(~${r.max_underwater_months}月)</span></td>
-              <td class="py-2.5 px-2 text-right text-slate-200">${r.below_cost_days_pct.toFixed(1)}%</td>
-              <td class="py-2.5 px-2 text-right text-emerald-400 whitespace-nowrap">${r.worst_roi_on_cost_pct.toFixed(2)}%<div class="text-[10px] text-slate-500">${r.worst_roi_date}</div></td>
-              <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r.dd_le_20_pct.toFixed(1)}% / ${r.dd_le_30_pct.toFixed(1)}%</td>
-              <td class="py-2.5 px-2 text-right text-rose-300 whitespace-nowrap">${r6}</td>
-              <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r6w}</td>
-              <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r3}</td>
-              <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r1}</td>
-            </tr>
-          `;
-        }).join('')}
+      <tbody class="divide-y divide-slate-800/80">
+        ${rows.map(rw => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2.5 px-3 font-semibold text-white whitespace-nowrap">${rw.label}</td>
+            <td class="py-2.5 px-3 text-center text-slate-300 whitespace-nowrap">${rw.v0}</td>
+            <td class="py-2.5 px-3 text-center text-slate-200 whitespace-nowrap">${rw.vb}</td>
+            <td class="py-2.5 px-3 text-center text-sky-200 font-semibold bg-sky-950/15 whitespace-nowrap">${rw.va}</td>
+            <td class="py-2.5 px-3 text-center text-amber-200 font-bold bg-amber-950/20 whitespace-nowrap">${rw.vc}</td>
+            <td class="py-2.5 px-3 text-slate-200">${rw.note}</td>
+          </tr>
+        `).join('')}
       </tbody>
     `;
   }
