@@ -679,6 +679,7 @@ def sim_regime_champion_dca(
     regime_by_date: Dict[str, Tuple[str, bool]],
     div_map: Dict[Tuple[str, str], float],
     etf_set: Set[str],
+    initial_regime_dt: Optional[str] = None,
 ) -> Dict[str, Any]:
     from app.metrics import add_months
 
@@ -712,7 +713,10 @@ def sim_regime_champion_dca(
         switch_dates.add(later[0])
         cur_start = add_months(cur_start, switch_months)
 
-    active_champ = champion_map.get(regime_by_date.get(dates[0], ("SIDEWAYS", False))[0], "0050")
+    ref_reg_dt = initial_regime_dt or dates[0]
+    init_reg = regime_by_date.get(ref_reg_dt, ("SIDEWAYS", False))[0]
+    active_champ = champion_map.get(init_reg, "0050")
+    initial_champ = active_champ
     switch_count = 0
 
     for day_idx, dt in enumerate(dates):
@@ -869,4 +873,6 @@ def sim_regime_champion_dca(
 
     metrics = compute_dca_metrics(curve, cashflows, total_divs)
     metrics["switch_count"] = switch_count
+    metrics["initial_champ"] = initial_champ
+    metrics["initial_regime"] = init_reg
     return {"curve": curve, "metrics": metrics}

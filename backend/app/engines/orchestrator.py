@@ -536,16 +536,20 @@ class UnifiedResearchEngine:
             }
             sw_m = cspec["switch_months"]
 
-            def _run_c(dates_list: List[str]) -> Dict[str, Any]:
+            def _run_c(dates_list: List[str], init_reg_dt: Optional[str] = None) -> Dict[str, Any]:
                 return sim_regime_champion_dca(
                     dates_list, sw_m, cmap, self.price_lookup, self.multi_signals,
-                    self.regime_by_date, self.div_map, self.etf_set
+                    self.regime_by_date, self.div_map, self.etf_set, initial_regime_dt=init_reg_dt
                 )
+
+            date_idx_map = {d: i for i, d in enumerate(self.dates_10y)}
 
             def _run_c_roll(windows: List[Dict[str, Any]], mkey: str, thr: float) -> Dict[str, Any]:
                 rds = []
                 for idx, w in enumerate(windows):
-                    r = _run_c(w["dates"])
+                    d0_idx = date_idx_map.get(w["dates"][0], 0)
+                    prev_dt = self.dates_10y[d0_idx - 1] if d0_idx > 0 else w["dates"][0]
+                    r = _run_c(w["dates"], init_reg_dt=prev_dt)
                     m = r["metrics"]
                     tw_ret, trd = self._classify_window_trend(w["dates"], thr)
                     bm_roi = twii_refs[mkey][idx]["roi_on_cost_pct"]
@@ -553,6 +557,7 @@ class UnifiedResearchEngine:
                         "round_id": w["round_id"], "label": w["label"],
                         "start": w["start"], "end": w["end"],
                         "twii_ret_pct": tw_ret, "trend": trd, **m,
+                        "picked_name": strategies_out[m["initial_champ"]]["name"] if m.get("initial_champ") in strategies_out else "-",
                         "beat_twii": m["roi_on_cost_pct"] > bm_roi,
                     })
                 rois = [x["roi_on_cost_pct"] for x in rds]
