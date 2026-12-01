@@ -78,6 +78,13 @@ def test_unified_results_alignment_and_integrity() -> None:
             m = cr[cid]["modes"][mode]["metrics"]
             assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
 
+    # 驗證三版本 5 年 6 萬計畫
+    tp = data.get("three_plans_5y", {}).get("items", {})
+    for pid in ("plan_v1", "plan_v2", "plan_v3", "0050_60k", "twii_60k"):
+        assert pid in tp, f"缺少 6 萬計畫項目: {pid}"
+        m = tp[pid]["metrics"]
+        assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
+
     # 驗證高勝率篩選對照版 (移除賠率 > 50% 標的)
     hw_vars = data.get("high_win_variants", {})
     expected_hw = ["us_tw_swing_hw", "odd_lot_hw", "multi_top1_hw", "multi_top2_hw", "multi_top3_hw"]

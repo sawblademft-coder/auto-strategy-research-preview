@@ -39,6 +39,7 @@
       <button onclick="switchTab('trendrank')" id="tab-trendrank" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">🏆 區段趨勢與冠亞軍統計</button>
       <button onclick="switchTab('champrot')" id="tab-champrot" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">👑 趨勢冠軍輪動實測</button>
       <button onclick="switchTab('reset100k')" id="tab-reset100k" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">🔁 每期重置10萬輪動</button>
+      <button onclick="switchTab('threeplans')" id="tab-threeplans" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm border border-slate-700 bg-slate-900 hover:bg-slate-800">📘 三版本5年計畫驗證</button>
       <button onclick="refreshBaselines()" id="btn-refresh" class="hidden ml-1 px-3 py-1.5 rounded-lg text-xs border border-slate-700 text-slate-300 hover:bg-slate-800" title="重新執行本機 Python 回測">🔄 重跑基準</button>
     </div>
   </header>
@@ -345,6 +346,35 @@
       </div>
     </section>
 
+    <!-- ==================== TAB 7: 三版本 5 年計畫驗證 (6萬起+週5千+50萬後30%轉0050) ==================== -->
+    <section id="view-threeplans" class="hidden space-y-4">
+      <div class="p-3 rounded-lg bg-indigo-950/40 border border-indigo-700/60 text-indigo-200 text-xs leading-relaxed">
+        <strong>📘 五年實戰計畫驗證（統一規則：初始 NT$ 60,000 ＋ 每週投入 NT$ 5,000）：</strong>
+        總資產突破 <strong>NT$ 500,000</strong> 後，每月將當月正獲利的 <strong>30%</strong> 轉買 <strong>0050 零股底倉（只買不賣）</strong>，驗證三套不同進攻／防禦設計在近五年（<code>2021-11-30 ~ 2026-11-27</code>）的實際累積資產與抗震表現。
+      </div>
+
+      <!-- 三版本摘要卡片 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3" id="tp-cards"></div>
+
+      <!-- 比較表 -->
+      <div class="card p-4 overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold text-white">三版本計畫 vs 台灣50 (6萬起) vs 大盤 (6萬起) 五年績效總表</h2>
+          <div class="flex items-center gap-2">
+            <button onclick="setTpYAxis('roi')" id="tp-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">累積報酬率 (%)</button>
+            <button onclick="setTpYAxis('equity')" id="tp-y-eq" class="px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">總資產 (NT$)</button>
+          </div>
+        </div>
+        <table class="w-full text-xs text-left border-collapse min-w-[900px]" id="tp-compare-table"></table>
+      </div>
+
+      <!-- 五年走勢圖 -->
+      <div class="card p-4">
+        <h2 class="text-sm font-bold text-white mb-2">五年資產成長趨勢比較圖（初始 6 萬 ＋ 每週 5,000）</h2>
+        <div id="tp-chart" style="width: 100%; height: 480px;"></div>
+      </div>
+    </section>
+
   </main>
 
 <script>
@@ -367,6 +397,7 @@ let Y_AXIS_MODE = 'roi';
 let HW_FILTER = 'all';
 let TR_MODE = 'rolling_1m';
 let R100_MODE = 'rolling_1m';
+let TP_Y_MODE = 'roi';
 let HIDDEN_SERIES = new Set();
 let ovChart = null;
 let bigChart = null;
@@ -374,6 +405,7 @@ let hwChart = null;
 let trChart = null;
 let crChart = null;
 let r100Chart = null;
+let tpChart = null;
 
 function isRollingMode(m) {
   return m === 'rolling_6m' || m === 'rolling_3m' || m === 'rolling_1m';
@@ -480,7 +512,7 @@ async function refreshBaselines() {
 }
 
 function switchTab(tab) {
-  ['overview', 'bigchart', 'highwin', 'trendrank', 'champrot', 'reset100k'].forEach(t => {
+  ['overview', 'bigchart', 'highwin', 'trendrank', 'champrot', 'reset100k', 'threeplans'].forEach(t => {
     document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
     document.getElementById('tab-' + t).classList.toggle('active', t === tab);
   });
@@ -494,6 +526,8 @@ function switchTab(tab) {
     setTimeout(() => renderChampRotTab(), 50);
   } else if (tab === 'reset100k') {
     setTimeout(() => renderReset100kTab(), 50);
+  } else if (tab === 'threeplans') {
+    setTimeout(() => renderThreePlansTab(), 50);
   } else if (tab === 'overview') {
     setTimeout(() => { if (ovChart) ovChart.resize(); }, 50);
   }
@@ -1756,6 +1790,119 @@ function renderReset100kTab() {
   `;
 }
 
+function setTpYAxis(m) {
+  TP_Y_MODE = m;
+  document.getElementById('tp-y-roi').className = m === 'roi' ? 'px-2.5 py-1 rounded text-xs bg-sky-600 text-white' : 'px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
+  document.getElementById('tp-y-eq').className = m === 'equity' ? 'px-2.5 py-1 rounded text-xs bg-sky-600 text-white' : 'px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300';
+  renderThreePlansTab();
+}
+
+function renderThreePlansTab() {
+  const tp = DATA?.three_plans_5y;
+  if (!tp || !tp.items) return;
+  const items = tp.items;
+  const versions = [items.plan_v1, items.plan_v2, items.plan_v3].filter(Boolean);
+  const allRows = [items.plan_v1, items.plan_v2, items.plan_v3, items['0050_60k'], items.twii_60k].filter(Boolean);
+  const bm0050Roi = items['0050_60k']?.metrics?.roi_on_cost_pct || 0;
+
+  document.getElementById('tp-cards').innerHTML = versions.map(v => {
+    const m = v.metrics;
+    return `
+      <div class="card p-4 border-l-4 space-y-2" style="border-left-color:${v.color}">
+        <div class="font-bold text-sm text-white">${v.name}</div>
+        <div class="text-[11px] text-slate-400">${v.desc}</div>
+        <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">5年累積報酬 / XIRR</div><div class="font-bold ${pctColor(m.roi_on_cost_pct)}">${fmtPct(m.roi_on_cost_pct)} / ${fmtPct(m.xirr_pct)}</div></div>
+          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">期末總資產 / MDD</div><div class="font-bold text-white">${fmtMoney(m.final_equity)} <span class="text-emerald-400">(${m.mdd_pct.toFixed(1)}%)</span></div></div>
+          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">已轉入 0050 底倉</div><div class="font-bold text-amber-300">${fmtMoney(m.etf_0050_value)} (${m.transfer_count}次)</div></div>
+          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">突破 50 萬門檻日</div><div class="font-bold text-sky-300">${m.reached_500k_date}</div></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('tp-compare-table').innerHTML = `
+    <thead>
+      <tr class="border-b border-slate-800 text-slate-400">
+        <th class="py-2 px-2">版本 / 基準</th>
+        <th class="py-2 px-2 text-right">總投入本金</th>
+        <th class="py-2 px-2 text-right">期末總資產</th>
+        <th class="py-2 px-2 text-right">其中 0050 核心底倉</th>
+        <th class="py-2 px-2 text-right">累積報酬率</th>
+        <th class="py-2 px-2 text-right">年化 (XIRR)</th>
+        <th class="py-2 px-2 text-right">最大回撤 (MDD)</th>
+        <th class="py-2 px-2 text-right">達標 50 萬日</th>
+        <th class="py-2 px-2 text-right">vs 0050 (6萬起)</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-800/70">
+      ${allRows.map(s => {
+        const m = s.metrics;
+        const diff = m.roi_on_cost_pct - bm0050Roi;
+        return `
+          <tr class="${s.group === '6萬計畫版' ? 'bg-slate-900/50' : ''} hover:bg-slate-800/40">
+            <td class="py-2.5 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span>${s.name}</td>
+            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${fmtMoney(m.total_contributed)}</td>
+            <td class="py-2.5 px-2 text-right font-bold text-white whitespace-nowrap">${fmtMoney(m.final_equity)}</td>
+            <td class="py-2.5 px-2 text-right text-amber-300 whitespace-nowrap">${fmtMoney(m.etf_0050_value)}</td>
+            <td class="py-2.5 px-2 text-right font-bold ${pctColor(m.roi_on_cost_pct)}">${fmtPct(m.roi_on_cost_pct)}</td>
+            <td class="py-2.5 px-2 text-right ${pctColor(m.xirr_pct)}">${fmtPct(m.xirr_pct)}</td>
+            <td class="py-2.5 px-2 text-right text-emerald-400">${m.mdd_pct.toFixed(2)}%</td>
+            <td class="py-2.5 px-2 text-right text-sky-300 whitespace-nowrap">${m.reached_500k_date}</td>
+            <td class="py-2.5 px-2 text-right font-semibold ${s.id === '0050_60k' ? 'text-slate-500' : pctColor(diff)}">${s.id === '0050_60k' ? '基準' : fmtPct(diff)}</td>
+          </tr>
+        `;
+      }).join('')}
+    </tbody>
+  `;
+
+  const el = document.getElementById('tp-chart');
+  if (typeof echarts !== 'undefined') {
+    tpChart = tpChart || echarts.init(el);
+    const dates = allRows[0].curve.map(p => p.date);
+    const series = allRows.map(s => {
+      const isPlan = s.group === '6萬計畫版';
+      const map = {};
+      s.curve.forEach(p => { map[p.date] = TP_Y_MODE === 'roi' ? p.roi_pct : p.equity; });
+      return {
+        name: s.name,
+        type: 'line',
+        showSymbol: false,
+        lineStyle: { width: isPlan ? 3 : 2, type: s.id === 'twii_60k' ? 'dashed' : (s.id === '0050_60k' ? 'dotted' : 'solid') },
+        itemStyle: { color: s.color },
+        emphasis: { focus: 'series', lineStyle: { width: 4 } },
+        endLabel: {
+          show: true,
+          color: s.color,
+          fontSize: 11,
+          fontWeight: 'bold',
+          formatter: (p) => p.value == null ? '' : `${s.name.split('：')[0]} ${TP_Y_MODE === 'roi' ? Number(p.value).toFixed(1) + '%' : (Number(p.value)/10000).toFixed(0) + '萬'}`,
+        },
+        labelLayout: { moveOverlap: 'shiftY' },
+        data: dates.map(d => map[d] ?? null),
+      };
+    });
+    tpChart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis', order: 'valueDesc',
+        backgroundColor: 'rgba(15, 23, 42, 0.95)', borderColor: '#334155', textStyle: { color: '#e2e8f0', fontSize: 12 },
+        valueFormatter: (v) => v == null ? '-' : (TP_Y_MODE === 'roi' ? `${Number(v).toFixed(2)}%` : fmtMoney(v)),
+      },
+      legend: { type: 'scroll', top: 4, textStyle: { color: '#cbd5e1', fontSize: 11 } },
+      grid: { left: 68, right: 175, top: 44, bottom: 52 },
+      dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', height: 22, bottom: 6 }],
+      xAxis: { type: 'category', data: dates, axisLabel: { color: '#94a3b8', fontSize: 11 } },
+      yAxis: {
+        type: 'value', scale: true, splitLine: { lineStyle: { color: '#1e293b' } },
+        axisLabel: { color: '#94a3b8', fontSize: 11, formatter: (v) => TP_Y_MODE === 'roi' ? `${v}%` : `${(v/10000).toFixed(0)}萬` },
+      },
+      series,
+    }, true);
+    tpChart.resize();
+  }
+}
+
 window.addEventListener('resize', () => {
   if (ovChart) ovChart.resize();
   if (bigChart) bigChart.resize();
@@ -1763,6 +1910,7 @@ window.addEventListener('resize', () => {
   if (trChart) trChart.resize();
   if (crChart) crChart.resize();
   if (r100Chart) r100Chart.resize();
+  if (tpChart) tpChart.resize();
 });
 
 init();

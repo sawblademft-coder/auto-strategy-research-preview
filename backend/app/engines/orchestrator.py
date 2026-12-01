@@ -34,6 +34,7 @@ from app.engines.dca_strategies import (
     sim_regime_champion_dca,
     sim_us_tw_swing_dca,
 )
+from app.engines.plans_5y import sim_60k_benchmark, sim_plan_v1, sim_plan_v2, sim_plan_v3
 from app.metrics import add_months, build_rolling_windows
 
 BASELINE_SPECS = [
@@ -611,6 +612,7 @@ class UnifiedResearchEngine:
             "high_win_variants": high_win_variants,
             "trend_ranking": trend_ranking,
             "champion_rotation": champion_rotation,
+            "three_plans_5y": self._build_three_plans_5y(),
         }
 
         out_path = RESULTS_DIR / "unified_results.json"
@@ -626,6 +628,27 @@ class UnifiedResearchEngine:
         }
         with open(RESULTS_DIR / "source_manifest.json", "w", encoding="utf-8") as f:
             json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+        return payload
+
+    def _build_three_plans_5y(self) -> Dict[str, Any]:
+        d5 = self.dates_5y
+        p_twii = sim_60k_benchmark(d5, self.price_lookup, self.div_map, "^TWII")
+        p_0050 = sim_60k_benchmark(d5, self.price_lookup, self.div_map, "0050")
+        p_v1 = sim_plan_v1(d5, self.price_lookup, self.div_map, self.active_rank_map, self.etf_set)
+        p_v2 = sim_plan_v2(d5, self.price_lookup, self.multi_signals["S6"], self.div_map, self.etf_set)
+        p_v3 = sim_plan_v3(d5, self.odd_data, self.price_lookup, self.div_map)
+        return {
+            "window": {"start": d5[0], "end": d5[-1], "days": len(d5)},
+            "capital_rule": {"initial_capital": 60_000, "weekly_injection": 5_000, "phase2_threshold": 500_000, "profit_transfer_pct": 30},
+            "items": {
+                "plan_v1": {"id": "plan_v1", "name": "版本一：四態自動決策＋三段煞車", "desc": "強多突破/拉回/箱型/現金防守 + 單筆0.75%風控 + 已實現淨利30%轉0050", "color": "#38bdf8", "group": "6萬計畫版", **p_v1},
+                "plan_v2": {"id": "plan_v2", "name": "版本二：S6_O2主力＋空頭買0050", "desc": "多頭S6_O2/盤整減碼/空頭週5千全買0050 + 50萬後月淨增額30%轉0050", "color": "#f43f5e", "group": "6萬計畫版", **p_v2},
+                "plan_v3": {"id": "plan_v3", "name": "版本三：盤後零股動能＋0050保護傘", "desc": "盤後零股分攤3~5檔 + MDD-15%轉0050防禦 + 50萬後月淨獲利30%轉0050", "color": "#facc15", "group": "6萬計畫版", **p_v3},
+                "0050_60k": {"id": "0050_60k", "name": "台灣50 (0050含息・6萬起)", "desc": "初始6萬＋每週5千全數買入0050含息再投入對照", "color": "#ffffff", "group": "6萬基準", **p_0050},
+                "twii_60k": {"id": "twii_60k", "name": "股市大盤 (^TWII・6萬起)", "desc": "初始6萬＋每週5千買入加權指數對照", "color": "#94a3b8", "group": "6萬基準", **p_twii},
+            },
+        }
 
         return payload
 
