@@ -657,17 +657,150 @@ class UnifiedResearchEngine:
             },
         }
 
+    def _compute_deep_risk(
+        self,
+        item_id: str,
+        name: str,
+        color: str,
+        curve_10y: List[Dict[str, Any]],
+        roll_6m_sm: Optional[Dict[str, Any]] = None,
+        roll_3m_sm: Optional[Dict[str, Any]] = None,
+        roll_1m_sm: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        dates = [c["date"] for c in curve_10y]
+        eq = [float(c["equity"]) for c in curve_10y]
+        contrib = [float(c["contributed"]) for c in curve_10y]
+        roi = [(e - cb) / cb * 100.0 if cb > 0 else 0.0 for e, cb in zip(eq, contrib)]
+
+        nav = [1.0]
+        for i in range(1, len(eq)):
+            inj = contrib[i] - contrib[i - 1]
+            r = (eq[i] - inj - eq[i - 1]) / eq[i - 1] if eq[i - 1] > 0 else 0.0
+            nav.append(nav[-1] * (1.0 + r))
+
+        peak_val = nav[0]
+        peak_i = 0
+        mdd_val = 0.0
+        mdd_peak_i = 0
+        mdd_trough_i = 0
+        dd_list = []
+        uw = 0
+        max_uw = 0
+        for i, nv in enumerate(nav):
+            if nv >= peak_val:
+                peak_val = nv
+                peak_i = i
+            dd = (nv / peak_val - 1.0) * 100.0 if peak_val > 0 else 0.0
+            dd_list.append(dd)
+            if dd < mdd_val:
+                mdd_val = dd
+                mdd_peak_i = peak_i
+                mdd_trough_i = i
+            if dd < -0.01:
+                uw += 1
+                if uw > max_uw:
+                    max_uw = uw
+            else:
+                uw = 0
+
+        rec_date = "尚未創新高"
+        rec_days = -1
+        target_peak = nav[mdd_peak_i]
+        for j in range(mdd_trough_i + 1, len(nav)):
+            if nav[j] >= target_peak:
+                rec_date = dates[j]
+                rec_days = j - mdd_peak_i
+                break
+
+        below_cost_pct = round(sum(1 for e, cb in zip(eq, contrib) if e < cb) / max(len(eq), 1) * 100.0, 1)
+        worst_roi_i = min(range(len(roi)), key=lambda i: roi[i]) if roi else 0
+        dd20_pct = round(sum(1 for d in dd_list if d <= -20.0) / max(len(dd_list), 1) * 100.0, 1)
+        dd30_pct = round(sum(1 for d in dd_list if d <= -30.0) / max(len(dd_list), 1) * 100.0, 1)
+
+        yr_twr: Dict[str, float] = {}
+        for y in sorted(set(d[:4] for d in dates)):
+            idxs = [i for i, d in enumerate(dates) if d[:4] == y]
+            if len(idxs) >= 2 and nav[idxs[0]] > 0:
+                yr_twr[y] = round((nav[idxs[-1]] / nav[idxs[0]] - 1.0) * 100.0, 1)
+
+        return {
+            "id": item_id,
+            "name": name,
+            "color": color,
+            "final_equity": round(eq[-1], 0) if eq else 0.0,
+            "contributed": round(contrib[-1], 0) if contrib else 0.0,
+            "roi_10y_pct": round(roi[-1], 2) if roi else 0.0,
+            "mdd_pct": round(mdd_val, 2),
+            "mdd_peak_date": dates[mdd_peak_i] if dates else "",
+            "mdd_trough_date": dates[mdd_trough_i] if dates else "",
+            "mdd_rec_date": rec_date,
+            "mdd_rec_days": rec_days,
+            "max_underwater_days": max_uw,
+            "max_underwater_months": round(max_uw / 21.0, 1),
+            "below_cost_days_pct": below_cost_pct,
+            "worst_roi_on_cost_pct": round(roi[worst_roi_i], 2) if roi else 0.0,
+            "worst_roi_date": dates[worst_roi_i] if dates else "",
+            "dd_le_20_pct": dd20_pct,
+            "dd_le_30_pct": dd30_pct,
+            "annual_twr": yr_twr,
+            "roll_6m_avg_roi": roll_6m_sm["avg_roi_pct"] if roll_6m_sm else None,
+            "roll_6m_pos_rate": roll_6m_sm["positive_rate_pct"] if roll_6m_sm else None,
+            "roll_6m_worst_roi": roll_6m_sm["worst_roi_pct"] if roll_6m_sm else None,
+            "roll_6m_avg_mdd": roll_6m_sm["avg_mdd_pct"] if roll_6m_sm else None,
+            "roll_3m_avg_roi": roll_3m_sm["avg_roi_pct"] if roll_3m_sm else None,
+            "roll_3m_worst_roi": roll_3m_sm["worst_roi_pct"] if roll_3m_sm else None,
+            "roll_1m_avg_roi": roll_1m_sm["avg_roi_pct"] if roll_1m_sm else None,
+            "roll_1m_pos_rate": roll_1m_sm["positive_rate_pct"] if roll_1m_sm else None,
+        }
+
     def _build_s6_o2_v2(self, twii_refs: Dict[str, Any]) -> Dict[str, Any]:
         specs = [
-            {"id": "s6_o2_stop15", "name": "S6_O2 新版 (-15%收盤停損)", "color": "#22c55e", "hard_stop": 0.15},
+            {
+                "id": "s6_o2_stop15",
+                "name": "S6_O2 新版 (-15%收盤停損)",
+                "color": "#22c55e",
+                "hard_stop": 0.15,
+                "park_0050": False,
+                "bias_tp_pct": 0.18,
+            },
+            {
+                "id": "s6_o2_opt_a",
+                "name": "S6_O2 方案A (停泊0050・穩健)",
+                "color": "#38bdf8",
+                "hard_stop": 0.15,
+                "park_0050": True,
+                "bias_tp_pct": 0.18,
+            },
+            {
+                "id": "s6_o2_opt_c",
+                "name": "S6_O2 方案C (停泊0050+取消乖離停利・翻倍)",
+                "color": "#f59e0b",
+                "hard_stop": 0.15,
+                "park_0050": True,
+                "bias_tp_pct": None,
+            },
         ]
         out_items: Dict[str, Any] = {}
+        risk_assessment: List[Dict[str, Any]] = []
+
+        # 0050 10Y benchmark for deep risk table
+        bm_0050_10y = sim_benchmark_dca(self.dates_10y, self.price_lookup, self.div_map, "0050")
+        risk_assessment.append(
+            self._compute_deep_risk("0050", "台灣50 (0050含息)", "#ffffff", bm_0050_10y["curve"])
+        )
+
         for sp in specs:
-            def _run(dlist: List[str], hs=sp["hard_stop"]) -> Dict[str, Any]:
+            def _run(
+                dlist: List[str],
+                hs=sp["hard_stop"],
+                p50=sp["park_0050"],
+                btp=sp["bias_tp_pct"],
+            ) -> Dict[str, Any]:
                 r = sim_multi_strategy_dca(
                     dlist, "S6", "O2", self.price_lookup, self.multi_signals["S6"],
                     self.regime_by_date, self.div_map, self.etf_set, self.market_map,
-                    None, bear_filter=False, hard_stop_pct=hs, crash_pause_dates=None
+                    None, bear_filter=False, hard_stop_pct=hs, crash_pause_dates=None,
+                    park_0050=p50, bias_tp_pct=btp,
                 )
                 r.pop("symbol_stats", None)
                 return r
@@ -699,22 +832,33 @@ class UnifiedResearchEngine:
                 }
                 return {"summary": sm, "rounds": rds}
 
+            r_10y = _run(self.dates_10y)
+            r_6m = _run_roll(self.rolling_6m_windows, "rolling_6m", 3.0)
+            r_3m = _run_roll(self.rolling_3m_windows, "rolling_3m", 3.0)
+            r_1m = _run_roll(self.rolling_1m_windows, "rolling_1m", 2.0)
+
             out_items[sp["id"]] = {
                 "id": sp["id"],
                 "name": sp["name"],
                 "group": "S6_O2 優化新版",
                 "color": sp["color"],
                 "modes": {
-                    "10y": _run(self.dates_10y),
+                    "10y": r_10y,
                     "5y": _run(self.dates_5y),
                     "3y": _run(self.dates_3y),
                     "1y": _run(self.dates_1y),
-                    "rolling_6m": _run_roll(self.rolling_6m_windows, "rolling_6m", 3.0),
-                    "rolling_3m": _run_roll(self.rolling_3m_windows, "rolling_3m", 3.0),
-                    "rolling_1m": _run_roll(self.rolling_1m_windows, "rolling_1m", 2.0),
+                    "rolling_6m": r_6m,
+                    "rolling_3m": r_3m,
+                    "rolling_1m": r_1m,
                 },
             }
-        return {"items": out_items}
+            risk_assessment.append(
+                self._compute_deep_risk(
+                    sp["id"], sp["name"], sp["color"], r_10y["curve"],
+                    r_6m["summary"], r_3m["summary"], r_1m["summary"],
+                )
+            )
+        return {"items": out_items, "risk_assessment": risk_assessment}
 
         return payload
 

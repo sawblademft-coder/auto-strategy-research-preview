@@ -85,13 +85,17 @@ def test_unified_results_alignment_and_integrity() -> None:
         m = tp[pid]["metrics"]
         assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
 
-    # 驗證 S6_O2 新版回滾驗證
-    v2 = data.get("s6_o2_v2", {}).get("items", {})
-    assert "s6_o2_stop15" in v2, "缺少 S6_O2 新版: s6_o2_stop15"
+    # 驗證 S6_O2 新版回滾驗證 (含方案A與方案C與深度風險評估)
+    v2_root = data.get("s6_o2_v2", {})
+    v2 = v2_root.get("items", {})
     assert "s6_o2_crash" not in v2, "應已移除暴跌預警版本"
-    for mode in ("10y", "5y", "3y", "1y"):
-        m = v2["s6_o2_stop15"]["modes"][mode]["metrics"]
-        assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
+    for vid in ("s6_o2_stop15", "s6_o2_opt_a", "s6_o2_opt_c"):
+        assert vid in v2, f"缺少 S6_O2 新版: {vid}"
+        for mode in ("10y", "5y", "3y", "1y"):
+            m = v2[vid]["modes"][mode]["metrics"]
+            assert not math.isnan(m["roi_on_cost_pct"]) and not math.isinf(m["roi_on_cost_pct"])
+    ra = v2_root.get("risk_assessment", [])
+    assert len(ra) >= 4, f"深度風險評估列數不足: {len(ra)}"
 
     # 驗證高勝率篩選對照版 (移除賠率 > 50% 標的)
     hw_vars = data.get("high_win_variants", {})

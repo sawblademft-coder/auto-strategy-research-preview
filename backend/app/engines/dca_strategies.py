@@ -417,6 +417,8 @@ def sim_multi_strategy_dca(
     bear_filter: bool = False,
     hard_stop_pct: Optional[float] = None,
     crash_pause_dates: Optional[Set[str]] = None,
+    park_0050: bool = False,
+    bias_tp_pct: Optional[float] = 0.18,
 ) -> Dict[str, Any]:
     week_first = get_week_first_set(dates)
     cash = INITIAL_CAPITAL
@@ -424,6 +426,7 @@ def sim_multi_strategy_dca(
     total_divs = 0.0
     cashflows: List[Tuple[str, float]] = [(dates[0], -INITIAL_CAPITAL)]
     positions: Dict[str, Dict[str, Any]] = {}
+    etf_shares = 0
     cooldown: Dict[str, int] = {}
     pending_buys: List[str] = []
     symbol_stats: Dict[str, Dict[str, int]] = {}
@@ -441,6 +444,12 @@ def sim_multi_strategy_dca(
             dv = div_map.get((dt, sym), 0.0)
             if dv > 0:
                 dc = round(pos["shares"] * dv, 2)
+                cash += dc
+                total_divs += dc
+        if park_0050 and etf_shares > 0:
+            dv50 = div_map.get((dt, "0050"), 0.0)
+            if dv50 > 0:
+                dc = round(etf_shares * dv50, 2)
                 cash += dc
                 total_divs += dc
 
@@ -473,6 +482,8 @@ def sim_multi_strategy_dca(
         crash_paused = bool(crash_pause_dates and dt in crash_pause_dates)
         allow_entry = (not ((op_id == "O1" or bear_filter) and regime == "BEAR")) and (not crash_paused)
         if allow_entry and len(positions) < max_holdings and pending_buys:
+            bar50_open = price_lookup.get((dt, "0050")) if park_0050 else None
+            px50_open = (bar50_open["raw_open"] if bar50_open["raw_open"] > 0 else bar50_open["raw_close"]) if bar50_open else 0.0
             for sym in pending_buys:
                 if len(positions) >= max_holdings:
                     break
@@ -485,8 +496,18 @@ def sim_multi_strategy_dca(
                 if px <= 0:
                     continue
                 mkt_val = sum(p["shares"] * price_lookup.get((dt, s), {"raw_open": p["entry_px"]})["raw_open"] for s, p in positions.items())
-                eq_now = cash + mkt_val
-                alloc = min(eq_now * 0.18, cash * 0.95)
+                etf_val = (etf_shares * px50_open) if (park_0050 and px50_open > 0) else 0.0
+                eq_now = cash + mkt_val + etf_val
+                target_alloc = eq_now * 0.18
+                if park_0050 and etf_shares > 0 and px50_open > 0 and cash < target_alloc:
+                    need = target_alloc - cash
+                    denom = px50_open * (1.0 - SLIPPAGE_RATE - FEE_RATE - TAX_ETF)
+                    if denom > 0:
+                        sell_50 = min(etf_shares, int(-(-need // denom)))
+                        if sell_50 > 0:
+                            cash += _sell_proceeds(px50_open, sell_50, True, FEE_RATE, SLIPPAGE_RATE)
+                            etf_shares -= sell_50
+                alloc = min(target_alloc, cash * 0.95)
                 shares = int(alloc // (px * (1.0 + SLIPPAGE_RATE + FEE_RATE)))
                 if shares <= 0:
                     continue
@@ -497,6 +518,19 @@ def sim_multi_strategy_dca(
                         "shares": shares, "is_etf": sym in etf_set, "entry_px": px,
                         "stop": px * 0.92, "partial": False, "pending_exit": "",
                     }
+
+        if park_0050 and cash >= 15000.0:
+            bar50 = price_lookup.get((dt, "0050"))
+            if bar50 and bar50["volume"] > 0 and not bar50.get("is_limit_up"):
+                px50 = bar50["raw_open"] if bar50["raw_open"] > 0 else bar50["raw_close"]
+                if px50 > 0:
+                    invest_amt = cash - 5000.0
+                    buy_50 = int(invest_amt // (px50 * (1.0 + SLIPPAGE_RATE + FEE_RATE)))
+                    if buy_50 > 0:
+                        cost50 = _buy_cost(px50, buy_50, FEE_RATE, SLIPPAGE_RATE)
+                        if cost50 <= cash:
+                            cash -= cost50
+                            etf_shares += buy_50
 
         for sym, pos in positions.items():
             if pos["pending_exit"]:
@@ -516,7 +550,7 @@ def sim_multi_strategy_dca(
             elif op_id == "O2":
                 if adj_c < bar["ma20"] and bar["ma20"] < bar["ma60"]:
                     pos["pending_exit"] = "O2_MA_EXIT"
-                elif bar["bias20"] >= 0.18:
+                elif bias_tp_pct is not None and bar["bias20"] >= bias_tp_pct:
                     pos["pending_exit"] = "O2_BIAS_TP"
             elif op_id == "O3":
                 if bar.get("trust_consec_sell", 0) >= 3:
@@ -547,6 +581,10 @@ def sim_multi_strategy_dca(
         pending_buys = next_buys
 
         mkt = sum(p["shares"] * price_lookup.get((dt, s), {"raw_close": p["entry_px"]})["raw_close"] for s, p in positions.items())
+        if park_0050 and etf_shares > 0:
+            bar50_c = price_lookup.get((dt, "0050"))
+            if bar50_c:
+                mkt += etf_shares * bar50_c["raw_close"]
         eq = cash + mkt
         roi = (eq - contrib) / contrib * 100.0 if contrib > 0 else 0.0
         curve.append({"date": dt, "equity": round(eq, 2), "contributed": round(contrib, 2), "roi_pct": round(roi, 2)})
