@@ -428,20 +428,30 @@
         <table class="w-full text-xs text-left border-collapse min-w-[860px]" id="v2-rounds-table"></table>
       </div>
 
-      <div class="card p-4 overflow-x-auto">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div class="card p-4 overflow-x-auto space-y-4" id="v2-risk-section">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-sm font-bold text-white">🔬 10 年深度風險與壓力測試評估（0050 / 基準新版 / 方案A / 方案C）</h2>
-          <span class="text-[11px] text-slate-400">以 10 年累計投入 NT$ 267.5 萬之淨值曲線與滾動輪次即時計算</span>
+          <span class="text-[11px] text-slate-400">以 10 年累計投入 NT$ 267.5 萬之淨值曲線與滾動輪次即時計算（含解套時間、本金虧損天數、年度報酬）</span>
         </div>
-        <table class="w-full text-xs text-left border-collapse min-w-[980px]" id="v2-risk-table"></table>
-        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <div class="p-3 rounded-lg bg-sky-950/30 border border-sky-800/60 text-slate-200 leading-relaxed">
-            <div class="font-bold text-sky-300 mb-1">📘 方案 A（停泊 0050・穩健升級）風險評估</div>
-            不改動任何個股停利停損規則，僅把閒置資金自動停泊於 0050。10 年期末資產明顯高於基準新版，最長套牢期更短，5 年 MDD 與基準幾乎一致，屬於<strong>極低副作用的資金效率升級</strong>；適合希望保有 <code>+18%</code> 正乖離落袋為安、曲線較平滑的投資人。
+        <table class="w-full text-xs text-left border-collapse min-w-[1060px]" id="v2-risk-table"></table>
+
+        <div>
+          <h3 class="text-xs font-bold text-slate-200 mb-2">📅 歷年年度時間加權報酬率對照（2017–2026 Annual TWR%）</h3>
+          <table class="w-full text-xs text-left border-collapse min-w-[820px]" id="v2-annual-table"></table>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="p-3.5 rounded-lg bg-sky-950/30 border border-sky-800/60 text-slate-200 leading-relaxed space-y-1.5">
+            <div class="font-bold text-sky-300 text-sm">📘 方案 A（停泊 0050・穩健升級）詳細評估</div>
+            <div>• <strong>操作機制</strong>：完整保留原 <code>S6_O2 (-15%停損)</code> 與 <code>+18%</code> 正乖離停利，僅在帳戶現金 <code>≥ 15,000</code> 時保留 <code>5,000</code> 緩衝，將閒置現金自動買入 <code>0050</code>；出現個股訊號時即時變現轉買。</div>
+            <div>• <strong>風險與報酬特徵</strong>：10 年資產由 1,483 萬提升至 <strong>1,707 萬 (+538.3%)</strong>，最長套牢期縮短至 <strong>14.5 個月</strong>，6M 滾動勝率升至 <strong>70.0%</strong>，5 年 MDD（-28.20%）與基準幾乎一致。</div>
+            <div>• <strong>適合對象</strong>：希望把閒置現金效率拉滿、又想在 <code>+18%</code> 正乖離提早落袋為安、維持較平滑曲線的穩健型投資人。</div>
           </div>
-          <div class="p-3 rounded-lg bg-amber-950/30 border border-amber-800/60 text-slate-200 leading-relaxed">
-            <div class="font-bold text-amber-300 mb-1">🔥 方案 C（停泊 0050＋取消乖離停利・積極翻倍）風險評估</div>
-            <strong>本金毀滅風險低</strong>（跌破總投入本金天數僅約 3.4%、最慘本金虧損不到 10%，且最長套牢期比 0050 與基準更短、6M 滾動勝率最高）。唯一風險痛點為<strong>「暴賺後的短期劇烈浮盈回吐」</strong>（例如 2026 年 10~11 月高點急回 -42%），需能嚴守紀律、不在高檔回吐時手動砍單。
+          <div class="p-3.5 rounded-lg bg-amber-950/30 border border-amber-800/60 text-slate-200 leading-relaxed space-y-1.5">
+            <div class="font-bold text-amber-300 text-sm">🔥 方案 C（停泊 0050＋取消乖離停利・積極翻倍）詳細評估</div>
+            <div>• <strong>操作機制</strong>：在方案 A 基礎上，<strong>取消 <code>+18%</code> 正乖離停利天花板</strong>，讓投信鎖碼主升段飆股一路抱到 <code>MA20 &lt; MA60</code> 轉弱或 <code>-15%</code> 收盤硬停損才出場。</div>
+            <div>• <strong>本金安全度</strong>：10 年資產翻倍至 <strong>2,847 萬 (+964.2%，XIRR 42.92%)</strong>，<strong>96.6% 的交易日帳面高於總投入本金</strong>，歷史最慘本金虧損僅 <strong>-9.71%</strong>，最長套牢僅 <strong>13.1 個月</strong>（比 0050 快 10 個月），6M 勝率達 <strong>75.0%</strong>。</div>
+            <div>• <strong>核心風險提醒</strong>：最大回撤 <strong>-42.05%</strong> 發生於高檔暴賺後的急殺段（例如 2026-10~11 一個半月內吐回 42% 浮盈）。風險不在本金歸零，而在<strong>心理承受度</strong>——實盤嚴禁在大幅回吐時恐慌手動砍單。</div>
           </div>
         </div>
       </div>
@@ -517,7 +527,9 @@ function getNonBenchmarkStrategies() {
 }
 
 async function fetchJsonStrict(url, options = {}) {
-  const resp = await fetch(url, options);
+  const sep = url.includes('?') ? '&' : '?';
+  const bustUrl = `${url}${sep}t=${Date.now()}`;
+  const resp = await fetch(bustUrl, { cache: 'no-store', ...options });
   if (!resp.ok) {
     throw new Error(`HTTP ${resp.status} (${url})`);
   }
@@ -2213,6 +2225,7 @@ function renderS6O2V2Tab() {
   }
 
   const riskTbl = document.getElementById('v2-risk-table');
+  const annTbl = document.getElementById('v2-annual-table');
   const ra = v2.risk_assessment || [];
   if (riskTbl && ra.length) {
     riskTbl.innerHTML = `
@@ -2220,36 +2233,64 @@ function renderS6O2V2Tab() {
         <tr class="border-b border-slate-800 text-slate-400">
           <th class="py-2 px-2">評估項目</th>
           <th class="py-2 px-2 text-right">10年期末資產</th>
-          <th class="py-2 px-2 text-right">最大回撤 (MDD)</th>
+          <th class="py-2 px-2 text-right">最大回撤 (MDD) / 修復</th>
           <th class="py-2 px-2 text-right">最長套牢期</th>
           <th class="py-2 px-2 text-right">跌破本金天數</th>
           <th class="py-2 px-2 text-right">最慘虧損本金</th>
-          <th class="py-2 px-2 text-right">DD≤-30%天數</th>
-          <th class="py-2 px-2 text-right">2022空頭年</th>
+          <th class="py-2 px-2 text-right">DD≤-20% / -30%</th>
           <th class="py-2 px-2 text-right">6M平均 / 勝率</th>
           <th class="py-2 px-2 text-right">6M最差 / 平均MDD</th>
+          <th class="py-2 px-2 text-right">3M平均 / 最差</th>
+          <th class="py-2 px-2 text-right">1M平均 / 勝率</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-800/70">
         ${ra.map(r => {
-          const y22 = r.annual_twr && r.annual_twr['2022'] != null ? `${r.annual_twr['2022'] > 0 ? '+' : ''}${r.annual_twr['2022'].toFixed(1)}%` : '—';
           const r6 = r.roll_6m_avg_roi != null ? `${fmtPct(r.roll_6m_avg_roi)} / ${r.roll_6m_pos_rate.toFixed(1)}%` : '—';
           const r6w = r.roll_6m_worst_roi != null ? `${r.roll_6m_worst_roi.toFixed(2)}% / ${r.roll_6m_avg_mdd.toFixed(2)}%` : '—';
+          const r3 = r.roll_3m_avg_roi != null ? `${fmtPct(r.roll_3m_avg_roi)} / ${r.roll_3m_worst_roi.toFixed(2)}%` : '—';
+          const r1 = r.roll_1m_avg_roi != null ? `${fmtPct(r.roll_1m_avg_roi)} / ${r.roll_1m_pos_rate.toFixed(1)}%` : '—';
           const hl = r.id === 's6_o2_opt_c' ? 'bg-amber-950/20' : (r.id === 's6_o2_opt_a' ? 'bg-sky-950/20' : '');
+          const recTxt = r.mdd_rec_days > 0 ? `修復:${r.mdd_rec_date}` : (r.mdd_rec_date || '');
           return `
             <tr class="${hl} hover:bg-slate-800/40">
               <td class="py-2.5 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap"><span class="w-2.5 h-2.5 rounded-full" style="background:${r.color}"></span>${r.name}</td>
               <td class="py-2.5 px-2 text-right font-bold text-white whitespace-nowrap">${fmtMoney(r.final_equity)} <span class="text-[10px] ${pctColor(r.roi_10y_pct)}">(${fmtPct(r.roi_10y_pct)})</span></td>
-              <td class="py-2.5 px-2 text-right text-emerald-400 font-semibold whitespace-nowrap">${r.mdd_pct.toFixed(2)}%<div class="text-[10px] text-slate-500">${r.mdd_peak_date}→${r.mdd_trough_date}</div></td>
+              <td class="py-2.5 px-2 text-right text-emerald-400 font-semibold whitespace-nowrap">${r.mdd_pct.toFixed(2)}%<div class="text-[10px] text-slate-400">${r.mdd_peak_date}→${r.mdd_trough_date} (${recTxt})</div></td>
               <td class="py-2.5 px-2 text-right text-slate-200 whitespace-nowrap">${r.max_underwater_days}天 <span class="text-[10px] text-slate-400">(~${r.max_underwater_months}月)</span></td>
               <td class="py-2.5 px-2 text-right text-slate-200">${r.below_cost_days_pct.toFixed(1)}%</td>
               <td class="py-2.5 px-2 text-right text-emerald-400 whitespace-nowrap">${r.worst_roi_on_cost_pct.toFixed(2)}%<div class="text-[10px] text-slate-500">${r.worst_roi_date}</div></td>
-              <td class="py-2.5 px-2 text-right text-slate-300">${r.dd_le_30_pct.toFixed(1)}%</td>
-              <td class="py-2.5 px-2 text-right ${r.annual_twr && r.annual_twr['2022'] < 0 ? 'text-emerald-400' : 'text-rose-400'}">${y22}</td>
+              <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r.dd_le_20_pct.toFixed(1)}% / ${r.dd_le_30_pct.toFixed(1)}%</td>
               <td class="py-2.5 px-2 text-right text-rose-300 whitespace-nowrap">${r6}</td>
               <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r6w}</td>
+              <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r3}</td>
+              <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${r1}</td>
             </tr>
           `;
+        }).join('')}
+      </tbody>
+    `;
+  }
+  if (annTbl && ra.length) {
+    const yrs = ['2017','2018','2019','2020','2021','2022','2023','2024','2025','2026'];
+    annTbl.innerHTML = `
+      <thead>
+        <tr class="border-b border-slate-800 text-slate-400">
+          <th class="py-2 px-2">策略 / 基準</th>
+          ${yrs.map(y => `<th class="py-2 px-2 text-right">${y}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/70">
+        ${ra.map(r => {
+          const hl = r.id === 's6_o2_opt_c' ? 'bg-amber-950/20' : (r.id === 's6_o2_opt_a' ? 'bg-sky-950/20' : '');
+          return `<tr class="${hl} hover:bg-slate-800/40">
+            <td class="py-2 px-2 font-semibold text-white whitespace-nowrap"><span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:${r.color}"></span>${r.name}</td>
+            ${yrs.map(y => {
+              const v = r.annual_twr ? r.annual_twr[y] : null;
+              if (v == null) return '<td class="py-2 px-2 text-right text-slate-500">—</td>';
+              return `<td class="py-2 px-2 text-right font-semibold ${pctColor(v)}">${v > 0 ? '+' : ''}${v.toFixed(1)}%</td>`;
+            }).join('')}
+          </tr>`;
         }).join('')}
       </tbody>
     `;
