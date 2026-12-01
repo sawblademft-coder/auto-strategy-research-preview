@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-01T16:21:01+08:00",
-  "result_sha256": "5b51aa4ca0bcb3e72a94b91b0b31e918114fd362d8701e9f2638013a9ddd1ed6",
+  "generated_at": "2026-12-01T16:30:50+08:00",
+  "result_sha256": "e7c69b5b69a80a529f183c196038987e93284bc8841c910dc6d63c44e4fd81c0",
   "parquet_source": "C:\\Users\\USER\\Desktop\\Antigravity\\tw-active-growth-platform\\backend\\data_store\\parquet",
   "yahoo_extra": {
     "source": "parquet_10y (Yahoo 12Y + FinMind 2015-2026)"

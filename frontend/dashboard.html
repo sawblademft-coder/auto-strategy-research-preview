@@ -387,7 +387,7 @@
     <section id="view-s6o2v2" class="hidden space-y-4">
       <div class="p-3 rounded-lg bg-sky-950/40 border border-sky-700/60 text-sky-200 text-xs leading-relaxed">
         <strong>🛡️ S6_O2 新版操作規格驗證（統一基準：初始 NT$ 100,000 ＋ 每週 NT$ 5,000）：</strong>
-        保留 <code>S6_O2</code> 法人鎖碼＋葛蘭碧均線買賣規則，加入實測最佳 <strong>-15% 收盤硬停損常數</strong>，並對照「<strong>暴跌預警暫停開新倉</strong>（指數急殺破線 / 160檔破月線&gt;70% / 高波動 / 空頭，成立&ge;2項時暫停新買5日，舊倉不盲砍）」與 <strong>S6_O2 原版 / 0050 / 大盤</strong> 之全週期表現。
+        保留 <code>S6_O2</code> 法人鎖碼＋葛蘭碧均線買賣規則，並加入實測最佳 <strong>-15% 收盤硬停損常數</strong>（無大盤空頭停買或暴跌鎖倉限制），與 <strong>S6_O2 原版 / 0050 / 大盤</strong> 進行 10/5/3/1 年與 6/3/1 個月全週期滾動比對。
       </div>
 
       <div class="card p-3 flex flex-wrap items-center justify-between gap-2">
@@ -2016,7 +2016,6 @@ function renderS6O2V2Tab() {
   if (!v2 || !v2.items) return;
   const isRolling = isRollingMode(CURRENT_MODE);
   const compareList = [
-    v2.items.s6_o2_crash,
     v2.items.s6_o2_stop15,
     DATA.strategies.multi_top1,
     DATA.strategies['0050'],

@@ -658,49 +658,16 @@ class UnifiedResearchEngine:
         }
 
     def _build_s6_o2_v2(self, twii_refs: Dict[str, Any]) -> Dict[str, Any]:
-        # 計算暴跌預警暫停開新倉日集合 (無未來函數，使用當日收盤已知現象觸發次日起 5 日暫停新開倉)
-        all_d = self.dates_10y
-        stock_syms = [s for s in self.market_map if s not in self.etf_set and s != "^TWII"]
-        crash_pause_dates: Set[str] = set()
-        pause_until = -1
-        for i, d in enumerate(all_d):
-            if i <= pause_until:
-                crash_pause_dates.add(d)
-            c = self.price_lookup.get((d, "^TWII"), {}).get("raw_close", 0.0)
-            c1 = self.price_lookup.get((all_d[i - 1], "^TWII"), {}).get("raw_close", c) if i >= 1 else c
-            c5 = self.price_lookup.get((all_d[i - 5], "^TWII"), {}).get("raw_close", c) if i >= 5 else c
-            chg1 = (c - c1) / c1 * 100.0 if c1 > 0 else 0.0
-            chg5 = (c - c5) / c5 * 100.0 if c5 > 0 else 0.0
-            tw_b = self.price_lookup.get((d, "^TWII"), {})
-            below_mas = tw_b.get("adj_close", 0) < tw_b.get("ma20", 0) and tw_b.get("adj_close", 0) < tw_b.get("ma60", 0)
-            cond1 = (chg1 <= -2.5 or chg5 <= -5.0) and below_mas
-
-            below_cnt = 0
-            tot_cnt = 0
-            for s in stock_syms:
-                sb = self.price_lookup.get((d, s))
-                if sb and sb["ma20"] > 0:
-                    tot_cnt += 1
-                    if sb["adj_close"] < sb["ma20"]:
-                        below_cnt += 1
-            cond2 = (tot_cnt > 0) and (below_cnt / tot_cnt > 0.70)
-            reg, is_hv = self.regime_by_date.get(d, ("SIDEWAYS", False))
-            cond3 = bool(is_hv)
-            cond4 = (reg == "BEAR")
-            if (int(cond1) + int(cond2) + int(cond3) + int(cond4)) >= 2:
-                pause_until = max(pause_until, i + 5)
-
         specs = [
-            {"id": "s6_o2_stop15", "name": "S6_O2 新版 (-15%純停損常數)", "color": "#22c55e", "hard_stop": 0.15, "crash": None},
-            {"id": "s6_o2_crash", "name": "S6_O2 新版 (-15%停損＋暴跌預警)", "color": "#38bdf8", "hard_stop": 0.15, "crash": crash_pause_dates},
+            {"id": "s6_o2_stop15", "name": "S6_O2 新版 (-15%收盤停損)", "color": "#22c55e", "hard_stop": 0.15},
         ]
         out_items: Dict[str, Any] = {}
         for sp in specs:
-            def _run(dlist: List[str], hs=sp["hard_stop"], cp=sp["crash"]) -> Dict[str, Any]:
+            def _run(dlist: List[str], hs=sp["hard_stop"]) -> Dict[str, Any]:
                 r = sim_multi_strategy_dca(
                     dlist, "S6", "O2", self.price_lookup, self.multi_signals["S6"],
                     self.regime_by_date, self.div_map, self.etf_set, self.market_map,
-                    None, bear_filter=False, hard_stop_pct=hs, crash_pause_dates=cp
+                    None, bear_filter=False, hard_stop_pct=hs, crash_pause_dates=None
                 )
                 r.pop("symbol_stats", None)
                 return r
@@ -747,7 +714,7 @@ class UnifiedResearchEngine:
                     "rolling_1m": _run_roll(self.rolling_1m_windows, "rolling_1m", 2.0),
                 },
             }
-        return {"crash_pause_days_10y": len(crash_pause_dates), "items": out_items}
+        return {"items": out_items}
 
         return payload
 
