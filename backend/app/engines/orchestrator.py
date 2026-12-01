@@ -635,18 +635,24 @@ class UnifiedResearchEngine:
         d5 = self.dates_5y
         p_twii = sim_60k_benchmark(d5, self.price_lookup, self.div_map, "^TWII")
         p_0050 = sim_60k_benchmark(d5, self.price_lookup, self.div_map, "0050")
-        p_v1 = sim_plan_v1(d5, self.price_lookup, self.div_map, self.active_rank_map, self.etf_set)
-        p_v2 = sim_plan_v2(d5, self.price_lookup, self.multi_signals["S6"], self.div_map, self.etf_set)
-        p_v3 = sim_plan_v3(d5, self.odd_data, self.price_lookup, self.div_map)
+        p_v1 = sim_plan_v1(d5, self.price_lookup, self.div_map, self.active_rank_map, self.etf_set, transfer_to_0050=True)
+        p_v2 = sim_plan_v2(d5, self.price_lookup, self.multi_signals["S6"], self.div_map, self.etf_set, transfer_to_0050=True)
+        p_v3 = sim_plan_v3(d5, self.odd_data, self.price_lookup, self.div_map, transfer_to_0050=True)
+        p_v1_pure = sim_plan_v1(d5, self.price_lookup, self.div_map, self.active_rank_map, self.etf_set, transfer_to_0050=False)
+        p_v2_pure = sim_plan_v2(d5, self.price_lookup, self.multi_signals["S6"], self.div_map, self.etf_set, transfer_to_0050=False)
+        p_v3_pure = sim_plan_v3(d5, self.odd_data, self.price_lookup, self.div_map, transfer_to_0050=False)
         return {
             "window": {"start": d5[0], "end": d5[-1], "days": len(d5)},
             "capital_rule": {"initial_capital": 60_000, "weekly_injection": 5_000, "phase2_threshold": 500_000, "profit_transfer_pct": 30},
             "items": {
-                "plan_v1": {"id": "plan_v1", "name": "版本一：四態自動決策＋三段煞車", "desc": "強多突破/拉回/箱型/現金防守 + 單筆0.75%風控 + 已實現淨利30%轉0050", "color": "#38bdf8", "group": "6萬計畫版", **p_v1},
-                "plan_v2": {"id": "plan_v2", "name": "版本二：S6_O2主力＋空頭買0050", "desc": "多頭S6_O2/盤整減碼/空頭週5千全買0050 + 50萬後月淨增額30%轉0050", "color": "#f43f5e", "group": "6萬計畫版", **p_v2},
-                "plan_v3": {"id": "plan_v3", "name": "版本三：盤後零股動能＋0050保護傘", "desc": "盤後零股分攤3~5檔 + MDD-15%轉0050防禦 + 50萬後月淨獲利30%轉0050", "color": "#facc15", "group": "6萬計畫版", **p_v3},
-                "0050_60k": {"id": "0050_60k", "name": "台灣50 (0050含息・6萬起)", "desc": "初始6萬＋每週5千全數買入0050含息再投入對照", "color": "#ffffff", "group": "6萬基準", **p_0050},
-                "twii_60k": {"id": "twii_60k", "name": "股市大盤 (^TWII・6萬起)", "desc": "初始6萬＋每週5千買入加權指數對照", "color": "#94a3b8", "group": "6萬基準", **p_twii},
+                "plan_v1": {"id": "plan_v1", "base_plan": "plan_v1", "mode_tag": "30%轉0050 (舊)", "name": "版本一 (轉0050)", "desc": "強多突破/拉回/箱型/現金防守 + 已實現淨利30%轉0050", "color": "#38bdf8", "group": "6萬計畫版(轉0050)", **p_v1},
+                "plan_v1_pure": {"id": "plan_v1_pure", "base_plan": "plan_v1", "mode_tag": "純策略複利 (新)", "name": "版本一 (不轉0050)", "desc": "四態自動決策＋三段煞車，獲利全數留存原策略複利", "color": "#0284c7", "group": "6萬計畫版(不轉0050)", **p_v1_pure},
+                "plan_v2": {"id": "plan_v2", "base_plan": "plan_v2", "mode_tag": "30%轉0050 (舊)", "name": "版本二 (轉0050)", "desc": "多頭S6_O2/盤整減碼/空頭買0050 + 50萬後月淨增額30%轉0050", "color": "#f43f5e", "group": "6萬計畫版(轉0050)", **p_v2},
+                "plan_v2_pure": {"id": "plan_v2_pure", "base_plan": "plan_v2", "mode_tag": "純策略複利 (新)", "name": "版本二 (不轉0050)", "desc": "S6_O2主力＋空頭防禦，獲利全數留存原策略複利", "color": "#e11d48", "group": "6萬計畫版(不轉0050)", **p_v2_pure},
+                "plan_v3": {"id": "plan_v3", "base_plan": "plan_v3", "mode_tag": "30%轉0050 (舊)", "name": "版本三 (轉0050)", "desc": "盤後零股動能 + MDD-15%轉0050 + 50萬後月淨獲利30%轉0050", "color": "#facc15", "group": "6萬計畫版(轉0050)", **p_v3},
+                "plan_v3_pure": {"id": "plan_v3_pure", "base_plan": "plan_v3", "mode_tag": "純策略複利 (新)", "name": "版本三 (不轉0050)", "desc": "盤後零股動能＋MDD-15%防禦，獲利全數留存原策略複利", "color": "#22c55e", "group": "6萬計畫版(不轉0050)", **p_v3_pure},
+                "0050_60k": {"id": "0050_60k", "mode_tag": "大盤基準", "name": "台灣50 (0050含息・6萬起)", "desc": "初始6萬＋每週5千全數買入0050含息再投入對照", "color": "#ffffff", "group": "6萬基準", **p_0050},
+                "twii_60k": {"id": "twii_60k", "mode_tag": "大盤基準", "name": "股市大盤 (^TWII・6萬起)", "desc": "初始6萬＋每週5千買入加權指數對照", "color": "#94a3b8", "group": "6萬基準", **p_twii},
             },
         }
 

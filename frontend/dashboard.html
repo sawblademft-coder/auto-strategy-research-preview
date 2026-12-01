@@ -359,13 +359,20 @@
       <!-- 比較表 -->
       <div class="card p-4 overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="text-sm font-bold text-white">三版本計畫 vs 台灣50 (6萬起) vs 大盤 (6萬起) 五年績效總表</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-bold text-white">三版本「轉0050 (舊)」vs「不轉0050純複利 (新)」vs「大盤/0050」五年績效總表</h2>
+            <div class="flex items-center gap-1 ml-2">
+              <button onclick="setTpFilter('all')" id="tp-f-all" class="px-2 py-1 rounded text-xs bg-sky-600 text-white">全部對照</button>
+              <button onclick="setTpFilter('pure')" id="tp-f-pure" class="px-2 py-1 rounded text-xs bg-slate-800 text-slate-300">只看新版 (不轉0050)</button>
+              <button onclick="setTpFilter('etf')" id="tp-f-etf" class="px-2 py-1 rounded text-xs bg-slate-800 text-slate-300">只看舊版 (轉0050)</button>
+            </div>
+          </div>
           <div class="flex items-center gap-2">
             <button onclick="setTpYAxis('roi')" id="tp-y-roi" class="px-2.5 py-1 rounded text-xs bg-sky-600 text-white">累積報酬率 (%)</button>
             <button onclick="setTpYAxis('equity')" id="tp-y-eq" class="px-2.5 py-1 rounded text-xs bg-slate-800 text-slate-300">總資產 (NT$)</button>
           </div>
         </div>
-        <table class="w-full text-xs text-left border-collapse min-w-[900px]" id="tp-compare-table"></table>
+        <table class="w-full text-xs text-left border-collapse min-w-[960px]" id="tp-compare-table"></table>
       </div>
 
       <!-- 五年走勢圖 -->
@@ -398,6 +405,7 @@ let HW_FILTER = 'all';
 let TR_MODE = 'rolling_1m';
 let R100_MODE = 'rolling_1m';
 let TP_Y_MODE = 'roi';
+let TP_FILTER = 'all';
 let HIDDEN_SERIES = new Set();
 let ovChart = null;
 let bigChart = null;
@@ -1797,59 +1805,95 @@ function setTpYAxis(m) {
   renderThreePlansTab();
 }
 
+function setTpFilter(f) {
+  TP_FILTER = f;
+  ['all', 'pure', 'etf'].forEach(k => {
+    const b = document.getElementById('tp-f-' + k);
+    if (b) b.className = (k === f) ? 'px-2 py-1 rounded text-xs bg-sky-600 text-white' : 'px-2 py-1 rounded text-xs bg-slate-800 text-slate-300';
+  });
+  renderThreePlansTab();
+}
+
 function renderThreePlansTab() {
   const tp = DATA?.three_plans_5y;
   if (!tp || !tp.items) return;
   const items = tp.items;
-  const versions = [items.plan_v1, items.plan_v2, items.plan_v3].filter(Boolean);
-  const allRows = [items.plan_v1, items.plan_v2, items.plan_v3, items['0050_60k'], items.twii_60k].filter(Boolean);
+  const pairs = [
+    { title: '版本一：四態自動決策＋三段煞車', oldItem: items.plan_v1, newItem: items.plan_v1_pure },
+    { title: '版本二：S6_O2主力＋空頭防禦', oldItem: items.plan_v2, newItem: items.plan_v2_pure },
+    { title: '版本三：盤後零股動能＋MDD-15%防禦', oldItem: items.plan_v3, newItem: items.plan_v3_pure },
+  ].filter(p => p.oldItem && p.newItem);
+
   const bm0050Roi = items['0050_60k']?.metrics?.roi_on_cost_pct || 0;
 
-  document.getElementById('tp-cards').innerHTML = versions.map(v => {
-    const m = v.metrics;
+  document.getElementById('tp-cards').innerHTML = pairs.map(p => {
+    const mo = p.oldItem.metrics;
+    const mn = p.newItem.metrics;
+    const diffRoi = mn.roi_on_cost_pct - mo.roi_on_cost_pct;
     return `
-      <div class="card p-4 border-l-4 space-y-2" style="border-left-color:${v.color}">
-        <div class="font-bold text-sm text-white">${v.name}</div>
-        <div class="text-[11px] text-slate-400">${v.desc}</div>
-        <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
-          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">5年累積報酬 / XIRR</div><div class="font-bold ${pctColor(m.roi_on_cost_pct)}">${fmtPct(m.roi_on_cost_pct)} / ${fmtPct(m.xirr_pct)}</div></div>
-          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">期末總資產 / MDD</div><div class="font-bold text-white">${fmtMoney(m.final_equity)} <span class="text-emerald-400">(${m.mdd_pct.toFixed(1)}%)</span></div></div>
-          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">已轉入 0050 底倉</div><div class="font-bold text-amber-300">${fmtMoney(m.etf_0050_value)} (${m.transfer_count}次)</div></div>
-          <div class="p-2 rounded bg-slate-900/80"><div class="text-slate-400 text-[10px]">突破 50 萬門檻日</div><div class="font-bold text-sky-300">${m.reached_500k_date}</div></div>
+      <div class="card p-4 border-l-4 space-y-2.5" style="border-left-color:${p.newItem.color}">
+        <div class="font-bold text-sm text-white">${p.title}</div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded bg-slate-900/70 border border-slate-800">
+            <div class="text-[11px] text-slate-400">舊版：獲利 30% 轉 0050</div>
+            <div class="text-base font-bold mt-0.5 ${pctColor(mo.roi_on_cost_pct)}">${fmtPct(mo.roi_on_cost_pct)}</div>
+            <div class="text-[11px] text-slate-300 mt-0.5">期末：${fmtMoney(mo.final_equity)}</div>
+            <div class="text-[11px] text-slate-400">MDD ${mo.mdd_pct.toFixed(2)}% ｜ 0050：${fmtMoney(mo.etf_0050_value)}</div>
+          </div>
+          <div class="p-2.5 rounded bg-emerald-950/30 border border-emerald-800/60">
+            <div class="text-[11px] text-emerald-300 font-semibold">新版：不轉 0050 純策略複利</div>
+            <div class="text-base font-bold mt-0.5 ${pctColor(mn.roi_on_cost_pct)}">${fmtPct(mn.roi_on_cost_pct)}</div>
+            <div class="text-[11px] text-white mt-0.5">期末：${fmtMoney(mn.final_equity)}</div>
+            <div class="text-[11px] text-slate-300">MDD ${mn.mdd_pct.toFixed(2)}% ｜ XIRR ${fmtPct(mn.xirr_pct)}</div>
+          </div>
+        </div>
+        <div class="text-xs flex items-center justify-between pt-1 border-t border-slate-800/80">
+          <span class="text-slate-400">不轉 0050 vs 轉 0050 報酬差異：</span>
+          <span class="font-bold ${pctColor(diffRoi)}">${fmtPct(diffRoi)} (${fmtMoney(mn.final_equity - mo.final_equity)})</span>
         </div>
       </div>
     `;
   }).join('');
 
+  let allRows = [items.plan_v1, items.plan_v1_pure, items.plan_v2, items.plan_v2_pure, items.plan_v3, items.plan_v3_pure, items['0050_60k'], items.twii_60k].filter(Boolean);
+  if (TP_FILTER === 'pure') {
+    allRows = [items.plan_v1_pure, items.plan_v2_pure, items.plan_v3_pure, items['0050_60k'], items.twii_60k].filter(Boolean);
+  } else if (TP_FILTER === 'etf') {
+    allRows = [items.plan_v1, items.plan_v2, items.plan_v3, items['0050_60k'], items.twii_60k].filter(Boolean);
+  }
+
   document.getElementById('tp-compare-table').innerHTML = `
     <thead>
       <tr class="border-b border-slate-800 text-slate-400">
         <th class="py-2 px-2">版本 / 基準</th>
-        <th class="py-2 px-2 text-right">總投入本金</th>
+        <th class="py-2 px-2">類型</th>
         <th class="py-2 px-2 text-right">期末總資產</th>
-        <th class="py-2 px-2 text-right">其中 0050 核心底倉</th>
+        <th class="py-2 px-2 text-right">其中 0050 底倉</th>
         <th class="py-2 px-2 text-right">累積報酬率</th>
         <th class="py-2 px-2 text-right">年化 (XIRR)</th>
         <th class="py-2 px-2 text-right">最大回撤 (MDD)</th>
-        <th class="py-2 px-2 text-right">達標 50 萬日</th>
+        <th class="py-2 px-2 text-right">vs 舊版(轉0050)</th>
         <th class="py-2 px-2 text-right">vs 0050 (6萬起)</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-800/70">
       ${allRows.map(s => {
         const m = s.metrics;
-        const diff = m.roi_on_cost_pct - bm0050Roi;
+        const diff0050 = m.roi_on_cost_pct - bm0050Roi;
+        const isPure = s.id.endsWith('_pure');
+        const oldRef = isPure ? items[s.base_plan] : null;
+        const diffOld = oldRef ? (m.roi_on_cost_pct - oldRef.metrics.roi_on_cost_pct) : null;
         return `
-          <tr class="${s.group === '6萬計畫版' ? 'bg-slate-900/50' : ''} hover:bg-slate-800/40">
-            <td class="py-2.5 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span>${s.name}</td>
-            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${fmtMoney(m.total_contributed)}</td>
-            <td class="py-2.5 px-2 text-right font-bold text-white whitespace-nowrap">${fmtMoney(m.final_equity)}</td>
-            <td class="py-2.5 px-2 text-right text-amber-300 whitespace-nowrap">${fmtMoney(m.etf_0050_value)}</td>
-            <td class="py-2.5 px-2 text-right font-bold ${pctColor(m.roi_on_cost_pct)}">${fmtPct(m.roi_on_cost_pct)}</td>
-            <td class="py-2.5 px-2 text-right ${pctColor(m.xirr_pct)}">${fmtPct(m.xirr_pct)}</td>
-            <td class="py-2.5 px-2 text-right text-emerald-400">${m.mdd_pct.toFixed(2)}%</td>
-            <td class="py-2.5 px-2 text-right text-sky-300 whitespace-nowrap">${m.reached_500k_date}</td>
-            <td class="py-2.5 px-2 text-right font-semibold ${s.id === '0050_60k' ? 'text-slate-500' : pctColor(diff)}">${s.id === '0050_60k' ? '基準' : fmtPct(diff)}</td>
+          <tr class="${isPure ? 'bg-emerald-950/20' : ''} hover:bg-slate-800/40">
+            <td class="py-2 px-2 font-semibold text-white flex items-center gap-2 whitespace-nowrap"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span>${s.name}</td>
+            <td class="py-2 px-2 whitespace-nowrap ${isPure ? 'text-emerald-300 font-semibold' : 'text-slate-400'}">${s.mode_tag || s.group}</td>
+            <td class="py-2 px-2 text-right font-bold text-white whitespace-nowrap">${fmtMoney(m.final_equity)}</td>
+            <td class="py-2 px-2 text-right text-amber-300 whitespace-nowrap">${fmtMoney(m.etf_0050_value)}</td>
+            <td class="py-2 px-2 text-right font-bold ${pctColor(m.roi_on_cost_pct)}">${fmtPct(m.roi_on_cost_pct)}</td>
+            <td class="py-2 px-2 text-right ${pctColor(m.xirr_pct)}">${fmtPct(m.xirr_pct)}</td>
+            <td class="py-2 px-2 text-right text-emerald-400">${m.mdd_pct.toFixed(2)}%</td>
+            <td class="py-2 px-2 text-right font-semibold ${diffOld == null ? 'text-slate-500' : pctColor(diffOld)}">${diffOld == null ? '-' : fmtPct(diffOld)}</td>
+            <td class="py-2 px-2 text-right font-semibold ${s.id === '0050_60k' ? 'text-slate-500' : pctColor(diff0050)}">${s.id === '0050_60k' ? '基準' : fmtPct(diff0050)}</td>
           </tr>
         `;
       }).join('')}
@@ -1861,22 +1905,27 @@ function renderThreePlansTab() {
     tpChart = tpChart || echarts.init(el);
     const dates = allRows[0].curve.map(p => p.date);
     const series = allRows.map(s => {
-      const isPlan = s.group === '6萬計畫版';
+      const isPure = s.id.endsWith('_pure');
+      const isOldPlan = s.group === '6萬計畫版(轉0050)';
       const map = {};
       s.curve.forEach(p => { map[p.date] = TP_Y_MODE === 'roi' ? p.roi_pct : p.equity; });
       return {
         name: s.name,
         type: 'line',
         showSymbol: false,
-        lineStyle: { width: isPlan ? 3 : 2, type: s.id === 'twii_60k' ? 'dashed' : (s.id === '0050_60k' ? 'dotted' : 'solid') },
+        lineStyle: {
+          width: isPure ? 3.2 : (isOldPlan ? 2.2 : 1.8),
+          type: s.id === 'twii_60k' ? 'dashed' : (s.id === '0050_60k' ? 'dotted' : (isOldPlan ? 'dashed' : 'solid')),
+        },
         itemStyle: { color: s.color },
-        emphasis: { focus: 'series', lineStyle: { width: 4 } },
+        emphasis: { focus: 'series', lineStyle: { width: 4.5 } },
+        blur: { lineStyle: { opacity: 0.12 } },
         endLabel: {
           show: true,
           color: s.color,
           fontSize: 11,
           fontWeight: 'bold',
-          formatter: (p) => p.value == null ? '' : `${s.name.split('：')[0]} ${TP_Y_MODE === 'roi' ? Number(p.value).toFixed(1) + '%' : (Number(p.value)/10000).toFixed(0) + '萬'}`,
+          formatter: (p) => p.value == null ? '' : `${s.name.split(' ')[0]}${isPure ? '(新)' : (isOldPlan ? '(舊)' : '')} ${TP_Y_MODE === 'roi' ? Number(p.value).toFixed(1) + '%' : (Number(p.value)/10000).toFixed(0) + '萬'}`,
         },
         labelLayout: { moveOverlap: 'shiftY' },
         data: dates.map(d => map[d] ?? null),

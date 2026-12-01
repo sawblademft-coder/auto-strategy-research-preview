@@ -88,6 +88,7 @@ def sim_plan_v1(
     div_map: Dict[Tuple[str, str], float],
     rank_map: Dict[str, List[str]],
     etf_set: Set[str],
+    transfer_to_0050: bool = True,
 ) -> Dict[str, Any]:
     week_first = get_week_first_set(dates)
     cash = PLAN_INIT_CAP
@@ -252,7 +253,7 @@ def sim_plan_v1(
         # 月底結算：達 50 萬門檻且當月已實現淨利 > 0 -> 下月首日轉 30% 買 0050
         is_month_end = (idx == len(dates) - 1) or (dates[idx + 1][:7] != dt[:7])
         if is_month_end:
-            if eq >= PHASE2_THRESHOLD and month_realized_pnl > 0:
+            if transfer_to_0050 and eq >= PHASE2_THRESHOLD and month_realized_pnl > 0:
                 pending_etf_transfer = month_realized_pnl * 0.30
             month_realized_pnl = 0.0
 
@@ -275,6 +276,7 @@ def sim_plan_v2(
     s6_signals: Dict[str, List[Tuple[str, float, str]]],
     div_map: Dict[Tuple[str, str], float],
     etf_set: Set[str],
+    transfer_to_0050: bool = True,
 ) -> Dict[str, Any]:
     week_first = get_week_first_set(dates)
     cash = PLAN_INIT_CAP
@@ -420,7 +422,7 @@ def sim_plan_v2(
         is_month_end = (idx == len(dates) - 1) or (dates[idx + 1][:7] != dt[:7])
         if is_month_end:
             real_gain = eq - prev_month_end_eq - month_new_contrib
-            if eq >= PHASE2_THRESHOLD and real_gain > 0:
+            if transfer_to_0050 and eq >= PHASE2_THRESHOLD and real_gain > 0:
                 pending_etf_transfer = real_gain * 0.30
             prev_month_end_eq = eq
             month_new_contrib = 0.0
@@ -443,6 +445,7 @@ def sim_plan_v3(
     odd_data: Dict[str, Any],
     price_lookup: Dict[Tuple[str, str], Dict[str, Any]],
     div_map: Dict[Tuple[str, str], float],
+    transfer_to_0050: bool = True,
 ) -> Dict[str, Any]:
     bars_by_sym = odd_data["bars_by_sym"]
     is_etf_map = odd_data["is_etf_map"]
@@ -573,7 +576,7 @@ def sim_plan_v3(
         is_month_end = (idx == len(dates) - 1) or (dates[idx + 1][:7] != dt[:7])
         if is_month_end:
             real_gain = eq - prev_month_end_eq - month_new_contrib
-            if eq >= PHASE2_THRESHOLD and real_gain > 0:
+            if transfer_to_0050 and eq >= PHASE2_THRESHOLD and real_gain > 0:
                 pending_etf_transfer = real_gain * 0.30
             prev_month_end_eq = eq
             month_new_contrib = 0.0
